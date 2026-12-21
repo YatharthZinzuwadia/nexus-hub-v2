@@ -1,311 +1,274 @@
 "use client";
 
-import React, { useRef, useState, useMemo, useEffect } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+/**
+ * SYSTEM MAP — the original NexusHub motherboard, look unchanged:
+ * reflective glass board, baked shadows, dust, glowing data packets with
+ * their own lights, bloom + chromatic aberration + vignette, slow auto-orbit.
+ *
+ * What changed is only how it runs:
+ * - Renders nothing while off screen or in a hidden tab, and only on demand
+ *   under reduced motion or when paused.
+ * - No allocations inside useFrame (vectors / quaternions are reused).
+ * - Seeded layout, so the board is identical on every visit.
+ * - The camera fits the whole board to any aspect ratio (phones included).
+ * - Phones: a lighter reflector and no drag-rotate, so page scroll is never
+ *   trapped by the canvas.
+ *
+ * And a few additions: the hovered module's cable lights up red and its
+ * packet speeds up, and a soft red light follows the hovered chip.
+ */
+
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
-  OrbitControls,
-  PerspectiveCamera,
-  Html,
-  MeshReflectorMaterial,
-  useCursor,
-  Sparkles,
+  BakeShadows,
   Edges,
+  Html,
   Instance,
   Instances,
-  BakeShadows,
-  Float,
+  MeshReflectorMaterial,
+  OrbitControls,
+  PerformanceMonitor,
+  Sparkles,
+  useCursor,
 } from "@react-three/drei";
-import {
-  EffectComposer,
-  Bloom,
-  Vignette,
-  ChromaticAberration,
-} from "@react-three/postprocessing";
+import { Bloom, ChromaticAberration, EffectComposer, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
-import { Vector3, CatmullRomCurve3, TubeGeometry, Path } from "three";
 
-// -----------------------------------------------------------------------------
-// TYPES & CONSTANTS
-// -----------------------------------------------------------------------------
+/* -------------------------------------------------------------------------- */
+/* Types & constants                                                          */
+/* -------------------------------------------------------------------------- */
 
-interface Module {
+export interface BoardModule {
   id: string;
-  icon: any;
   label: string;
   screen: string;
   status: "online" | "idle" | "processing";
-  description: string;
+  /** Position on the board in percent (0–100) */
   position: { x: number; y: number };
 }
 
 interface MotherboardSceneProps {
-  modules: Module[];
+  modules: BoardModule[];
   onNavigate: (screen: string) => void;
   hoveredModule: string | null;
   setHoveredModule: (id: string | null) => void;
+  /** Phones: lighter reflector, no drag-rotate */
+  compact?: boolean;
+  /** Stop the auto-orbit and packets (the pause button) */
+  paused?: boolean;
 }
 
 const BOARD_WIDTH = 40;
 const BOARD_HEIGHT = 28;
-const COLOR_ACCENT_RED = "#D81B1B"; // Cyberpunk Red
-const COLOR_ACCENT_WHITE = "#E5E7EB"; // Off-white
-const COLOR_WIRE_ACTIVE = "#D81B1B";
-const COLOR_WIRE_IDLE = "#4B5563"; // Grey-600
-const COLOR_DARK_METAL = "#111111"; // Almost black
-const COLOR_PCB = "#050505"; // Pitch black
+const RED = "#D81B1B";
+const WHITE = "#E5E7EB";
+const WIRE_IDLE = "#4B5563";
+const BORDER = "#b91c1c";
+const CENTRAL = "copilot";
 
-// Border Styles
-const BORDER_COLOR = "#b91c1c"; // Intense red for edges
-const BORDER_THRESHOLD = 20;
+const mapPosTo3D = (x: number, y: number) =>
+  new THREE.Vector3((x / 100) * BOARD_WIDTH - BOARD_WIDTH / 2, 0.6, (y / 100) * BOARD_HEIGHT - BOARD_HEIGHT / 2);
 
-const mapPosTo3D = (x: number, y: number) => {
-  return new Vector3(
-    (x / 100) * BOARD_WIDTH - BOARD_WIDTH / 2,
-    0.6,
-    (y / 100) * BOARD_HEIGHT - BOARD_HEIGHT / 2,
+/** Small deterministic PRNG so the component field never reshuffles. */
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Cables                                                                     */
+/* -------------------------------------------------------------------------- */
+
+const createHardcorePath = (start: THREE.Vector3, end: THREE.Vector3) => {
+  const rise = 3.5;
+  const midX = (start.x + end.x) / 2;
+  return new THREE.CatmullRomCurve3(
+    [
+      start.clone(),
+      new THREE.Vector3(start.x, rise, start.z),
+      new THREE.Vector3(midX, rise, start.z),
+      new THREE.Vector3(midX, rise, end.z),
+      new THREE.Vector3(end.x, rise, end.z),
+      end.clone(),
+    ],
+    false,
+    "centripetal",
+    0.05,
   );
 };
 
-// -----------------------------------------------------------------------------
-// GEOMETRY HELPERS
-// -----------------------------------------------------------------------------
+const UP = new THREE.Vector3(0, 1, 0);
 
-const createHardcorePath = (start: Vector3, end: Vector3) => {
-  const points = [];
-  points.push(start.clone());
+function DataPacket({ path, speed, offset }: { path: THREE.CatmullRomCurve3; speed: number; offset: number }) {
+  const ref = useRef<THREE.Mesh>(null);
+  // Reused every frame: no garbage while animating
+  const tmp = useMemo(() => ({ p: new THREE.Vector3(), t: new THREE.Vector3(), q: new THREE.Quaternion() }), []);
+  const phase = useRef(offset);
 
-  // Industrial angular pathing
-  const riseHeight = 3.5;
-  points.push(new Vector3(start.x, riseHeight, start.z));
-
-  const midX = (start.x + end.x) / 2;
-  points.push(new Vector3(midX, riseHeight, start.z));
-  points.push(new Vector3(midX, riseHeight, end.z));
-
-  points.push(new Vector3(end.x, riseHeight, end.z));
-  points.push(end.clone());
-
-  return new CatmullRomCurve3(points, false, "centripetal", 0.05);
-};
-
-// -----------------------------------------------------------------------------
-// COMPONENTS
-// -----------------------------------------------------------------------------
-
-const DataPacket = ({
-  path,
-  color = COLOR_ACCENT_RED,
-  speed = 1,
-}: {
-  path: CatmullRomCurve3;
-  color: string;
-  speed: number;
-}) => {
-  const meshRef = useRef<THREE.Mesh>(null);
-  const [offset] = useState(Math.random());
-
-  useFrame((state) => {
-    if (!meshRef.current) return;
-    const t = (state.clock.elapsedTime * speed * 0.8 + offset) % 1;
-    const point = path.getPoint(t);
-    const tangent = path.getTangent(t).normalize();
-    const axis = new Vector3(0, 1, 0);
-    const quaternion = new THREE.Quaternion().setFromUnitVectors(axis, tangent);
-    meshRef.current.position.copy(point);
-    meshRef.current.setRotationFromQuaternion(quaternion);
+  useFrame((_, delta) => {
+    if (!ref.current) return;
+    phase.current = (phase.current + delta * speed * 0.8) % 1;
+    path.getPoint(phase.current, tmp.p);
+    path.getTangent(phase.current, tmp.t).normalize();
+    tmp.q.setFromUnitVectors(UP, tmp.t);
+    ref.current.position.copy(tmp.p);
+    ref.current.quaternion.copy(tmp.q);
   });
 
   return (
-    <mesh ref={meshRef}>
+    <mesh ref={ref}>
       <boxGeometry args={[0.1, 0.1, 0.4]} />
-      <meshBasicMaterial color={COLOR_ACCENT_WHITE} toneMapped={false} />
-      <pointLight distance={3} decay={2} color={color} intensity={5} />
+      <meshBasicMaterial color={WHITE} toneMapped={false} />
+      <pointLight distance={3} decay={2} color={RED} intensity={5} />
     </mesh>
   );
-};
+}
 
-const WireBundle = ({
+const WireBundle = memo(function WireBundle({
   start,
   end,
   active,
-  color,
+  hot,
+  offset,
 }: {
-  start: Vector3;
-  end: Vector3;
+  start: THREE.Vector3;
+  end: THREE.Vector3;
   active: boolean;
-  color: string;
-}) => {
+  /** The module at the far end is hovered */
+  hot: boolean;
+  offset: number;
+}) {
   const curve = useMemo(() => createHardcorePath(start, end), [start, end]);
+  const sheath = useMemo(() => new THREE.TubeGeometry(curve, 64, 0.08, 6, false), [curve]);
+  const core = useMemo(() => new THREE.TubeGeometry(curve, 64, 0.03, 6, false), [curve]);
+  useEffect(
+    () => () => {
+      sheath.dispose();
+      core.dispose();
+    },
+    [sheath, core],
+  );
 
   return (
     <group>
-      {/* Outer Sheath */}
-      <mesh castShadow receiveShadow>
-        <tubeGeometry args={[curve, 64, 0.08, 6, false]} />
-        <meshStandardMaterial
-          color={COLOR_WIRE_IDLE}
-          roughness={0.4}
-          metalness={0.6}
-        />
-        {/* Accent Line on wires? Maybe too expensive. skipping for perf */}
+      <mesh geometry={sheath} castShadow receiveShadow>
+        <meshStandardMaterial color={hot ? "#3a0d0d" : WIRE_IDLE} roughness={0.4} metalness={0.6} />
       </mesh>
-
-      {/* Inner Core */}
-      <mesh>
-        <tubeGeometry args={[curve, 64, 0.03, 6, false]} />
+      <mesh geometry={core}>
         <meshBasicMaterial
-          color={active ? COLOR_ACCENT_WHITE : "#222"}
+          color={hot ? RED : active ? WHITE : "#222"}
           transparent
-          opacity={active ? 1 : 0.2}
+          opacity={hot || active ? 1 : 0.2}
           toneMapped={false}
         />
       </mesh>
-
-      {active && (
-        <DataPacket path={curve} color={COLOR_ACCENT_RED} speed={1.2} />
-      )}
+      {(active || hot) && <DataPacket path={curve} speed={hot ? 2.6 : 1.2} offset={offset} />}
     </group>
   );
-};
+});
 
-// -----------------------------------------------------------------------------
-// INSTANCED COMPONENTS (The "Lots of stuff")
-// -----------------------------------------------------------------------------
+/* -------------------------------------------------------------------------- */
+/* Component field (instanced, seeded)                                        */
+/* -------------------------------------------------------------------------- */
 
-// Capacitors: Small cylinders, clustered
-const InstancedCapacitors = () => {
+const InstancedCapacitors = memo(function InstancedCapacitors() {
   const data = useMemo(() => {
-    const items = [];
-    // Cluster 1: Top Left VRM
-    for (let i = 0; i < 40; i++) {
-      items.push({
-        pos: [-8 - (i % 5) * 0.5, 0.2, -6 - Math.floor(i / 5) * 0.5],
-        scale: 1,
-      });
-    }
-    // Cluster 2: Top Right VRM
-    for (let i = 0; i < 40; i++) {
-      items.push({
-        pos: [8 + (i % 5) * 0.5, 0.2, -6 - Math.floor(i / 5) * 0.5],
-        scale: 1,
-      });
-    }
-    // Scattered
-    for (let i = 0; i < 50; i++) {
-      items.push({
-        pos: [(Math.random() - 0.5) * 30, 0.2, 10 + (Math.random() - 0.5) * 4],
-        scale: 0.8 + Math.random() * 0.4,
-      });
-    }
+    const r = rng(11);
+    const items: { pos: [number, number, number]; scale: number }[] = [];
+    for (let i = 0; i < 40; i++) items.push({ pos: [-8 - (i % 5) * 0.5, 0.2, -6 - Math.floor(i / 5) * 0.5], scale: 1 });
+    for (let i = 0; i < 40; i++) items.push({ pos: [8 + (i % 5) * 0.5, 0.2, -6 - Math.floor(i / 5) * 0.5], scale: 1 });
+    for (let i = 0; i < 50; i++)
+      items.push({ pos: [(r() - 0.5) * 30, 0.2, 10 + (r() - 0.5) * 4], scale: 0.8 + r() * 0.4 });
     return items;
   }, []);
-
   return (
     <Instances range={data.length}>
       <cylinderGeometry args={[0.15, 0.15, 0.4, 8]} />
       <meshStandardMaterial color="#333" metalness={0.8} roughness={0.2} />
       {data.map((d, i) => (
-        <Instance
-          key={i}
-          position={d.pos as any}
-          scale={[d.scale, d.scale, d.scale]}
-        />
+        <Instance key={i} position={d.pos} scale={d.scale} />
       ))}
     </Instances>
   );
-};
+});
 
-// Resistors: Tiny rectangular blocks
-const InstancedResistors = () => {
+const InstancedResistors = memo(function InstancedResistors() {
   const data = useMemo(() => {
-    const items = [];
+    const r = rng(23);
+    const items: { pos: [number, number, number]; rot: [number, number, number] }[] = [];
     for (let i = 0; i < 300; i++) {
-      // Avoid center
-      let x = (Math.random() - 0.5) * 35;
-      let z = (Math.random() - 0.5) * 20;
+      const x = (r() - 0.5) * 35;
+      const z = (r() - 0.5) * 20;
+      const flip = r() > 0.5;
       if (Math.abs(x) < 6 && Math.abs(z) < 6) continue;
-
-      items.push({
-        pos: [x, 0.05, z],
-        rot: [0, Math.random() > 0.5 ? 0 : Math.PI / 2, 0],
-      });
+      items.push({ pos: [x, 0.05, z], rot: [0, flip ? 0 : Math.PI / 2, 0] });
     }
     return items;
   }, []);
-
   return (
     <Instances range={data.length}>
       <boxGeometry args={[0.2, 0.1, 0.1]} />
       <meshStandardMaterial color="#111" metalness={0.5} roughness={0.5} />
       {data.map((d, i) => (
-        <Instance key={i} position={d.pos as any} rotation={d.rot as any} />
+        <Instance key={i} position={d.pos} rotation={d.rot} />
       ))}
     </Instances>
   );
-};
+});
 
-// Generic Chips: Small black squares
-const InstancedChips = () => {
+const InstancedChips = memo(function InstancedChips() {
   const data = useMemo(() => {
-    const items = [];
+    const r = rng(37);
+    const items: { pos: [number, number, number]; scale: number }[] = [];
     for (let i = 0; i < 60; i++) {
-      let x = (Math.random() - 0.5) * 36;
-      let z = (Math.random() - 0.5) * 24;
+      const x = (r() - 0.5) * 36;
+      const z = (r() - 0.5) * 24;
+      const s = 0.5 + r();
       if (Math.abs(x) < 8 && Math.abs(z) < 8) continue;
-
-      items.push({
-        pos: [x, 0.1, z],
-        scale: 0.5 + Math.random(),
-      });
+      items.push({ pos: [x, 0.1, z], scale: s });
     }
     return items;
   }, []);
-
   return (
     <Instances range={data.length}>
       <boxGeometry args={[1, 0.2, 1]} />
       <meshStandardMaterial color="#080808" metalness={0.4} roughness={0.4} />
       {data.map((d, i) => (
-        <Instance
-          key={i}
-          position={d.pos as any}
-          scale={[d.scale, 1, d.scale]}
-        />
+        <Instance key={i} position={d.pos} scale={[d.scale, 1, d.scale]} />
       ))}
     </Instances>
   );
-};
+});
 
-// RAM Stick Bank
-const RAMBank = ({ position }: { position: Vector3 }) => {
+/* -------------------------------------------------------------------------- */
+/* Hardware                                                                   */
+/* -------------------------------------------------------------------------- */
+
+const RAMBank = memo(function RAMBank({ position }: { position: [number, number, number] }) {
   return (
     <group position={position}>
       {[-1.5, -0.5, 0.5, 1.5].map((offset, i) => (
         <group key={i} position={[offset * 0.6, 0.8, 0]}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[0.2, 1.6, 6]} />
-            <meshStandardMaterial
-              color="#222"
-              metalness={0.7}
-              roughness={0.3}
-            />
-            <Edges color={BORDER_COLOR} threshold={20} />
+            <meshStandardMaterial color="#222" metalness={0.7} roughness={0.3} />
+            <Edges color={BORDER} threshold={20} />
           </mesh>
-          {/* Gold Contacts */}
           <mesh position={[0, -0.7, 0]}>
             <boxGeometry args={[0.22, 0.2, 5.8]} />
-            <meshStandardMaterial
-              color="#D4AF37"
-              metalness={1}
-              roughness={0.2}
-            />
+            <meshStandardMaterial color="#D4AF37" metalness={1} roughness={0.2} />
           </mesh>
-          {/* Red Accent on top */}
           <mesh position={[0, 0.82, 0]}>
             <boxGeometry args={[0.22, 0.05, 6]} />
-            <meshStandardMaterial color={COLOR_ACCENT_RED} />
+            <meshStandardMaterial color={RED} />
           </mesh>
-          {/* Chips on stick */}
           {[-2, -1, 0, 1, 2].map((z, j) => (
             <mesh key={j} position={[0.12, 0, z]}>
               <boxGeometry args={[0.05, 0.8, 0.8]} />
@@ -317,98 +280,103 @@ const RAMBank = ({ position }: { position: Vector3 }) => {
       ))}
     </group>
   );
-};
+});
 
-// Cooling Fan
-const CoolingFan = ({ position }: { position: Vector3 }) => {
-  const bladesRef = useRef<THREE.Group>(null);
-  useFrame((state, delta) => {
-    if (bladesRef.current) bladesRef.current.rotation.y += delta * 10;
+function CoolingFan({ position }: { position: [number, number, number] }) {
+  const blades = useRef<THREE.Group>(null);
+  useFrame((_, delta) => {
+    if (blades.current) blades.current.rotation.y += delta * 10;
   });
-
   return (
     <group position={position}>
-      {/* Housing */}
       <mesh position={[0, 0.5, 0]} castShadow>
         <cylinderGeometry args={[2.2, 2.2, 1, 32]} />
         <meshStandardMaterial color="#111" metalness={0.6} roughness={0.5} />
-        <Edges color={BORDER_COLOR} threshold={30} />
+        <Edges color={BORDER} threshold={30} />
       </mesh>
       <mesh position={[0, 0.5, 0]}>
         <cylinderGeometry args={[2, 2, 1.1, 32]} />
         <meshStandardMaterial color="#000" />
       </mesh>
-      {/* Blades */}
-      <group ref={bladesRef} position={[0, 0.5, 0]}>
+      <group ref={blades} position={[0, 0.5, 0]}>
         <mesh>
           <cylinderGeometry args={[0.5, 0.5, 0.8, 16]} />
           <meshStandardMaterial color="#333" />
         </mesh>
         {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-          <mesh
-            key={i}
-            rotation={[0, i * ((Math.PI * 2) / 7), 0]}
-            position={[0, 0, 0]}
-          >
+          <mesh key={i} rotation={[0, i * ((Math.PI * 2) / 7), 0]}>
             <boxGeometry args={[0.1, 0.8, 1.8]} />
-            <meshStandardMaterial
-              color="#888"
-              metalness={0.8}
-              roughness={0.2}
-            />
+            <meshStandardMaterial color="#888" metalness={0.8} roughness={0.2} />
           </mesh>
         ))}
       </group>
-      {/* Guard Grill */}
       <mesh position={[0, 1.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.6, 2.2, 32]} />
-        <meshStandardMaterial
-          color="#111"
-          side={THREE.DoubleSide}
-          transparent
-          opacity={0.8}
-        />
+        <meshStandardMaterial color="#111" side={THREE.DoubleSide} transparent opacity={0.8} />
         <Edges color="#555" />
       </mesh>
     </group>
   );
-};
+}
 
-// -----------------------------------------------------------------------------
-// MAIN COMPONENT WRAPPERS
-// -----------------------------------------------------------------------------
+const Heatsink = memo(function Heatsink() {
+  return (
+    <group>
+      <mesh position={[0, 0.5, -8]} castShadow>
+        <boxGeometry args={[10, 1, 3]} />
+        <meshStandardMaterial color="#111" metalness={0.8} roughness={0.4} />
+        <Edges color={BORDER} />
+      </mesh>
+      {Array.from({ length: 20 }).map((_, i) => (
+        <mesh key={i} position={[-4.5 + i * 0.5, 1.2, -8]}>
+          <boxGeometry args={[0.1, 0.8, 2.8]} />
+          <meshStandardMaterial color="#050505" />
+        </mesh>
+      ))}
+    </group>
+  );
+});
 
-const ChipModule = ({
+/* -------------------------------------------------------------------------- */
+/* Modules                                                                    */
+/* -------------------------------------------------------------------------- */
+
+const ONE = new THREE.Vector3(1, 1, 1);
+const HOVER_SCALE = new THREE.Vector3(1.05, 1.05, 1.05);
+
+function ChipModule({
   module,
   onNavigate,
   isHovered,
   setHovered,
-  isCentral = false,
+  isCentral,
+  labelScale,
 }: {
-  module: Module;
+  module: BoardModule;
   onNavigate: (s: string) => void;
   isHovered: boolean;
   setHovered: (id: string | null) => void;
-  isCentral?: boolean;
-}) => {
-  const meshRef = useRef<THREE.Group>(null);
+  isCentral: boolean;
+  labelScale: number;
+}) {
+  const group = useRef<THREE.Group>(null);
+  const led = useRef<THREE.MeshBasicMaterial>(null);
   useCursor(isHovered);
 
   useFrame((state, delta) => {
-    if (!meshRef.current) return;
-    const targetScale = isHovered ? 1.05 : 1;
-    meshRef.current.scale.lerp(
-      new Vector3(targetScale, targetScale, targetScale),
-      delta * 5,
-    );
+    if (group.current) group.current.scale.lerp(isHovered ? HOVER_SCALE : ONE, Math.min(1, delta * 5));
+    // Corner LED breathes while hovered
+    if (led.current) {
+      const k = isHovered ? 0.6 + 0.4 * Math.sin(state.clock.elapsedTime * 8) : 1;
+      led.current.color.setRGB(0.85 * k + 0.15, 0.1 * k, 0.1 * k);
+    }
   });
 
   const baseSize = isCentral ? 3 : 2;
-  const pos = mapPosTo3D(module.position.x, module.position.y);
+  const pos = useMemo(() => mapPosTo3D(module.position.x, module.position.y), [module.position.x, module.position.y]);
 
   return (
     <group position={pos}>
-      {/* Bolt Platform */}
       <mesh position={[0, 0.15, 0]} receiveShadow castShadow>
         <boxGeometry args={[baseSize + 0.4, 0.3, baseSize + 0.4]} />
         <meshStandardMaterial color="#1a1a1a" metalness={0.5} roughness={0.7} />
@@ -416,7 +384,7 @@ const ChipModule = ({
       </mesh>
 
       <group
-        ref={meshRef}
+        ref={group}
         position={[0, 0.5, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -428,188 +396,223 @@ const ChipModule = ({
         }}
         onPointerOut={() => setHovered(null)}
       >
-        {/* Chip Body */}
         <mesh castShadow receiveShadow>
           <boxGeometry args={[baseSize, 0.6, baseSize]} />
-          <meshStandardMaterial
-            color="#111111"
-            roughness={0.1}
-            metalness={0.8}
-            envMapIntensity={2}
-          />
-          {/* ACCENTED BORDER */}
-          <Edges
-            color={isHovered ? COLOR_ACCENT_RED : BORDER_COLOR}
-            threshold={15}
-          />
+          <meshStandardMaterial color="#111111" roughness={0.1} metalness={0.8} envMapIntensity={2} />
+          <Edges color={isHovered ? RED : BORDER} threshold={15} />
         </mesh>
-
-        {/* Red Accent Corner */}
         <mesh position={[baseSize / 2 - 0.2, 0.31, baseSize / 2 - 0.2]}>
           <boxGeometry args={[0.4, 0.02, 0.4]} />
-          <meshBasicMaterial color={COLOR_ACCENT_RED} />
+          <meshBasicMaterial ref={led} color={RED} toneMapped={false} />
         </mesh>
 
-        {/* Label HUD */}
-        <Html
-          position={[0, 2, 0]}
-          center
-          distanceFactor={20}
-          transform
-          sprite
-          style={{ opacity: 1 }}
-        >
-          <div className="flex flex-col items-center">
-            <div
-              className={`px-2 py-1 bg-black/90 border-l-2 ${isHovered ? "border-red-600" : "border-gray-600"}`}
-            >
-              <div
-                className={`text-[10px] font-mono font-bold tracking-widest ${isHovered ? "text-red-500" : "text-gray-400"}`}
-              >
-                {module.label.toUpperCase()}
-              </div>
-            </div>
-          </div>
+        <Html position={[0, 2, 0]} center distanceFactor={20 * labelScale} transform sprite zIndexRange={[20, 0]}>
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => onNavigate(module.screen)}
+            onPointerEnter={() => setHovered(module.id)}
+            onPointerLeave={() => setHovered(null)}
+            className={`block cursor-pointer whitespace-nowrap border-l-2 bg-black/90 px-2 py-1 font-mono text-[10px] font-bold tracking-widest transition-colors ${
+              isHovered ? "border-red-600 text-red-500" : "border-gray-600 text-gray-400"
+            }`}
+          >
+            {module.label.toUpperCase()}
+          </button>
         </Html>
       </group>
     </group>
   );
-};
+}
+
+/** One persistent light that glides to the hovered chip (no shader recompiles). */
+function HoverLight({ target }: { target: THREE.Vector3 | null }) {
+  const light = useRef<THREE.PointLight>(null);
+  useFrame((_, delta) => {
+    const l = light.current;
+    if (!l) return;
+    const k = Math.min(1, delta * 8);
+    if (target) l.position.lerp(target, k);
+    l.intensity += ((target ? 9 : 0) - l.intensity) * k;
+  });
+  return <pointLight ref={light} position={[0, 2.5, 0]} intensity={0} distance={9} decay={2} color={RED} />;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Camera: the original framing, pulled back only when the board won't fit   */
+/* -------------------------------------------------------------------------- */
+
+const CAMERA_DIR = new THREE.Vector3(0, 35, 30).normalize();
+const CAMERA_BASE = Math.hypot(35, 30);
+
+function CameraFit({ onDistance }: { onDistance: (d: number) => void }) {
+  const size = useThree((s) => s.size);
+  const get = useThree((s) => s.get);
+  // Re-fit once OrbitControls registers itself as the default controls
+  const controlsReady = useThree((s) => Boolean(s.controls));
+  useEffect(() => {
+    const cam = get().camera as THREE.PerspectiveCamera;
+    const aspect = size.width / Math.max(1, size.height);
+    const vfov = THREE.MathUtils.degToRad(cam.fov);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
+    // Fit the spread of modules and their labels (about 85% of the board), not
+    // the bare board edges, so phones keep the map as large as it can be
+    const fitW = (BOARD_WIDTH * 0.86) / 2 / Math.tan(hfov / 2);
+    const dist = Math.max(CAMERA_BASE, fitW);
+    // Raise the orbit limit first, or OrbitControls clamps the camera straight back in
+    const controls = get().controls as unknown as { maxDistance: number } | null;
+    if (controls) controls.maxDistance = Math.max(50, dist * 1.15);
+    cam.position.copy(CAMERA_DIR).multiplyScalar(dist);
+    cam.lookAt(0, 0, 0);
+    cam.updateProjectionMatrix();
+    onDistance(dist);
+    get().invalidate();
+  }, [get, size.width, size.height, onDistance, controlsReady]);
+  return null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Scene                                                                      */
+/* -------------------------------------------------------------------------- */
 
 export default function MotherboardScene({
   modules,
   onNavigate,
   hoveredModule,
   setHoveredModule,
+  compact = false,
+  paused = false,
 }: MotherboardSceneProps) {
-  const centralModuleId = "copilot";
-  const centralIsPresent = modules.some((m) => m.id === centralModuleId); // Check if exists
+  const wrap = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  const [tabVisible, setTabVisible] = useState(true);
+  const [reduced, setReduced] = useState(false);
+  const [dpr, setDpr] = useState(1.5);
+  const [camDistance, setCamDistance] = useState(CAMERA_BASE);
+  const onDistance = useCallback((d: number) => setCamDistance(d), []);
+  const maxDistance = Math.max(50, camDistance * 1.15);
+  // When the camera pulls back to fit a narrow screen, push the fog back by the
+  // same amount so the board keeps exactly the desktop look instead of fading out.
+  const fogShift = camDistance - CAMERA_BASE;
+  // Labels shrink with distance; give back part of that on narrow screens so they stay readable
+  const labelScale = Math.sqrt(camDistance / CAMERA_BASE);
 
-  // Calculate connections
+  // Render nothing while off screen or in a background tab
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting), { rootMargin: "120px" });
+    io.observe(el);
+    const onVis = () => setTabVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVis);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onMq = () => setReduced(mq.matches);
+    onMq();
+    mq.addEventListener("change", onMq);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+      mq.removeEventListener("change", onMq);
+    };
+  }, []);
+
+  const moving = !reduced && !paused;
+  const frameloop = !onScreen || !tabVisible ? "never" : moving ? "always" : "demand";
+
+  const centralIsPresent = modules.some((m) => m.id === CENTRAL);
   const connections = useMemo(() => {
-    // Safe check for central module
-    if (!centralIsPresent) return [];
-    const central = modules.find((m) => m.id === centralModuleId)!;
-    const centralPos = mapPosTo3D(central.position.x, central.position.y);
-
+    const central = modules.find((m) => m.id === CENTRAL);
+    if (!central) return [];
+    const c = mapPosTo3D(central.position.x, central.position.y);
     return modules
-      .filter((m) => m.id !== centralModuleId)
-      .map((m) => ({
+      .filter((m) => m.id !== CENTRAL)
+      .map((m, i) => ({
         id: m.id,
-        start: centralPos,
+        start: c,
         end: mapPosTo3D(m.position.x, m.position.y),
-        status: m.status,
+        active: m.status !== "idle",
+        offset: (i * 0.137) % 1,
       }));
-  }, [modules, centralIsPresent]);
+  }, [modules]);
+
+  const hoverTarget = useMemo(() => {
+    const m = modules.find((x) => x.id === hoveredModule);
+    if (!m) return null;
+    const v = mapPosTo3D(m.position.x, m.position.y);
+    v.y = 2.5;
+    return v;
+  }, [modules, hoveredModule]);
+
+  const aberration = useMemo(() => new THREE.Vector2(0.002, 0.002), []);
 
   return (
-    <div className="relative w-full h-full min-h-[500px] bg-black overflow-hidden rounded-lg border border-white/5">
-      <Canvas shadows dpr={[1, 1.5]} gl={{ antialias: true }}>
-        <PerspectiveCamera makeDefault position={[0, 35, 30]} fov={30} />
+    <div
+      ref={wrap}
+      className="relative h-full w-full overflow-hidden bg-black"
+      style={{ touchAction: compact ? "pan-y" : "none" }}
+    >
+      <Canvas
+        shadows
+        frameloop={frameloop}
+        dpr={[1, dpr]}
+        gl={{ antialias: true, powerPreference: "high-performance" }}
+        camera={{ position: [0, 35, 30], fov: 30, near: 1, far: 200 }}
+        onPointerMissed={() => setHoveredModule(null)}
+      >
+        {/* Only the pixel ratio adapts on weak GPUs; every effect stays on */}
+        <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.5)} />
+        <CameraFit onDistance={onDistance} />
 
         <color attach="background" args={["#050505"]} />
-        <fog attach="fog" args={["#050505", 25, 80]} />
+        <fog attach="fog" args={["#050505", 25 + fogShift, 80 + fogShift]} />
 
-        {/* Lighting - Stark Industrial Top-Down */}
         <ambientLight intensity={5} />
-        {/* Main Overhead Light for Reflections */}
-        <directionalLight
-          position={[10, 20, 5]}
-          intensity={0.6}
-          color="#ffffff"
-          castShadow
-          shadow-bias={-0.0001}
-        />
-        {/* Side Fill - Red Accent */}
-        <pointLight
-          position={[-20, 10, -20]}
-          intensity={2}
-          color={COLOR_ACCENT_RED}
-          distance={50}
-        />
-        {/* Side Fill - Cold White */}
-        <pointLight
-          position={[20, 15, 20]}
-          intensity={1}
-          color="#e0f2fe"
-          distance={50}
-        />
+        <directionalLight position={[10, 20, 5]} intensity={0.6} color="#ffffff" castShadow shadow-bias={-0.0001} />
+        <pointLight position={[-20, 10, -20]} intensity={2} color={RED} distance={50} />
+        <pointLight position={[20, 15, 20]} intensity={1} color="#e0f2fe" distance={50} />
+        <HoverLight target={hoverTarget} />
 
-        {/* Subtle Dust - White only */}
-        <Sparkles
-          count={50}
-          scale={30}
-          size={2}
-          speed={0.2}
-          opacity={0.3}
-          color="#ffffff"
-        />
+        <Sparkles count={50} scale={30} size={2} speed={moving ? 0.2 : 0} opacity={0.3} color="#ffffff" />
 
         <group>
-          {/* Main Board - Pitch Black Glossy Glassy */}
-          <mesh
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[0, -0.1, 0]}
-            receiveShadow
-          >
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.1, 0]} receiveShadow>
             <planeGeometry args={[100, 100]} />
             <MeshReflectorMaterial
               blur={[400, 100]}
-              resolution={1024}
+              resolution={compact ? 512 : 1024}
               mixBlur={1}
               mixStrength={60}
-              roughness={0.15} // Glassy
+              roughness={0.15}
               depthScale={1}
               minDepthThreshold={0.5}
               maxDepthThreshold={1.2}
-              color="#080808" // Slightly lighter than pure black to catch reflections
+              color="#080808"
               metalness={0.9}
               mirror={0}
             />
-            {/* Edge of board */}
             <Edges color="#333" threshold={1} />
           </mesh>
 
-          {/* Massive Component Fields */}
           <InstancedCapacitors />
           <InstancedResistors />
           <InstancedChips />
 
-          {/* Specific Hardware Units */}
-          <RAMBank position={new Vector3(12, 0, 0)} />
-          <CoolingFan position={new Vector3(-12, 0, -8)} />
-          <CoolingFan position={new Vector3(-12, 0, 8)} />
+          <RAMBank position={[12, 0, 0]} />
+          <CoolingFan position={[-12, 0, -8]} />
+          <CoolingFan position={[-12, 0, 8]} />
+          <Heatsink />
 
-          {/* Heatsink Banks */}
-          <mesh position={[0, 0.5, -8]} castShadow>
-            <boxGeometry args={[10, 1, 3]} />
-            <meshStandardMaterial
-              color="#111"
-              metalness={0.8}
-              roughness={0.4}
-            />
-            <Edges color={BORDER_COLOR} />
-          </mesh>
-          {/* Metal Fins on top */}
-          {Array.from({ length: 20 }).map((_, i) => (
-            <mesh key={i} position={[-4.5 + i * 0.5, 1.2, -8]}>
-              <boxGeometry args={[0.1, 0.8, 2.8]} />
-              <meshStandardMaterial color="#050505" />
-            </mesh>
-          ))}
-
-          {/* Cables */}
-          {connections.map((conn) => (
+          {connections.map((c) => (
             <WireBundle
-              key={conn.id}
-              start={conn.start}
-              end={conn.end}
-              active={conn.status !== "idle"}
-              color={COLOR_WIRE_ACTIVE}
+              key={c.id}
+              start={c.start}
+              end={c.end}
+              active={c.active}
+              hot={hoveredModule === c.id}
+              offset={c.offset}
             />
           ))}
 
-          {/* Modules */}
           {modules.map((m) => (
             <ChipModule
               key={m.id}
@@ -617,25 +620,21 @@ export default function MotherboardScene({
               onNavigate={onNavigate}
               isHovered={hoveredModule === m.id}
               setHovered={setHoveredModule}
-              isCentral={m.id === centralModuleId}
+              isCentral={m.id === CENTRAL}
+              labelScale={labelScale}
             />
           ))}
 
-          {/* Central Socket */}
           {centralIsPresent && (
-            <group position={[0, 0, 0]}>
+            <group>
               <mesh position={[0, 0.1, 0]} receiveShadow>
                 <cylinderGeometry args={[4, 4.2, 0.2, 8]} />
                 <meshStandardMaterial color="#333" />
-                <Edges color={BORDER_COLOR} />
+                <Edges color={BORDER} />
               </mesh>
-              {/* Red data ring */}
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.22, 0]}>
                 <ringGeometry args={[3.8, 3.9, 32]} />
-                <meshBasicMaterial
-                  color={COLOR_ACCENT_RED}
-                  toneMapped={false}
-                />
+                <meshBasicMaterial color={RED} toneMapped={false} />
               </mesh>
             </group>
           )}
@@ -643,41 +642,34 @@ export default function MotherboardScene({
 
         <BakeShadows />
         <OrbitControls
-          enableZoom={true}
-          maxDistance={50}
+          makeDefault
+          enableZoom={!compact}
+          enableRotate={!compact}
+          enablePan={false}
+          maxDistance={maxDistance}
           minDistance={10}
           maxPolarAngle={Math.PI / 2.5}
           minPolarAngle={Math.PI / 6}
-          autoRotate={true}
+          autoRotate={moving}
           autoRotateSpeed={0.2}
         />
 
         <EffectComposer enableNormalPass={false}>
-          <Bloom
-            luminanceThreshold={0.5}
-            mipmapBlur
-            intensity={1.5}
-            radius={0.5}
-          />
-          <ChromaticAberration
-            offset={new THREE.Vector2(0.002, 0.002)}
-            radialModulation={false}
-            modulationOffset={0}
-          />
+          <Bloom luminanceThreshold={0.5} mipmapBlur intensity={1.5} radius={0.5} />
+          <ChromaticAberration offset={aberration} radialModulation={false} modulationOffset={0} />
           <Vignette eskil={false} offset={0.1} darkness={0.9} />
         </EffectComposer>
       </Canvas>
 
-      {/* Real Minimal HUD */}
-      <div className="absolute bottom-4 right-4 pointer-events-none text-right z-10">
-        <div className="text-red-600 font-mono text-xs font-bold tracking-widest animate-pulse">
+      {/* Minimal HUD, as in the original */}
+      <div className="pointer-events-none absolute bottom-4 right-4 z-10 text-right">
+        <div className={`font-mono text-xs font-bold tracking-widest text-red-600 ${moving ? "animate-pulse" : ""}`}>
           ● LIVE_FEED
         </div>
-        <div className="text-white/40 font-mono text-[10px] mt-1">
+        <div className="mt-1 font-mono text-[10px] text-white/40">
           NEXUS_CORE // V.2.1.0
           <br />
-          MODULES_ONLINE: {modules.filter((m) => m.status === "online").length}/
-          {modules.length}
+          MODULES_ONLINE: {modules.filter((m) => m.status !== "idle").length}/{modules.length}
         </div>
       </div>
     </div>

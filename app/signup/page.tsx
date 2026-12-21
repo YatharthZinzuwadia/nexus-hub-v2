@@ -1,457 +1,179 @@
 "use client";
 
-import { useState } from "react";
-import { motion, easeOut } from "motion/react";
-import { createClient } from "@/lib/supabase/client";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { ArrowRight, Key, Terminal, User, Mail } from "lucide-react";
-import Link from "next/link";
-import ParticleField from "../components/effects/ParticleField";
-
 /**
- * SIGNUP PAGE - Matches NexusHub Design System
- *
- * Design Elements:
- * - Terminal icon logo with NEXUSHUB branding
- * - IBM Plex Mono typography
- * - Two-column layout (branding left, form right)
- * - Terminal-style info boxes
- * - Consistent color palette (#DC2626 red accent)
- *
- * Authentication:
- * - Supabase email/password signup
- * - Email confirmation sent
- * - Redirects to /login on success
+ * SIGN UP — name, email, password (with a strength meter). On success the
+ * form is replaced by a "check your inbox" state instead of a timed redirect.
  */
 
-// Page-level animation variants
-const pageVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      duration: 0.6,
-      ease: easeOut,
-      when: "beforeChildren",
-      staggerChildren: 0.15,
-    },
-  },
-};
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowRight, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import AuthLayout from "../components/layout/AuthLayout";
 
-const leftColumnVariants = {
-  hidden: { opacity: 0, x: -40 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: {
-      duration: 0.8,
-      ease: easeOut,
-      staggerChildren: 0.1,
-    },
-  },
-};
+type Errors = Partial<Record<"name" | "email" | "password" | "form", string>>;
 
-const rightColumnVariants = {
-  hidden: { opacity: 0, x: 40 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: {
-      duration: 0.8,
-      ease: easeOut,
-      staggerChildren: 0.08,
-    },
-  },
+const strength = (p: string) => {
+  let s = 0;
+  if (p.length >= 8) s++;
+  if (p.length >= 12) s++;
+  if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s++;
+  if (/\d/.test(p) && /[^a-zA-Z\d]/.test(p)) s++;
+  return s; // 0..4
 };
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.5, ease: easeOut },
-  },
-};
+const STRENGTH_LABEL = ["Too short", "Weak", "Okay", "Good", "Strong"];
 
 export default function SignupPage() {
-  const router = useRouter();
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-  });
+  const [errors, setErrors] = useState<Errors>({});
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const score = strength(form.password);
 
-  // Password strength calculation
-  const getPasswordStrength = (password: string) => {
-    if (!password) return 0;
-    let strength = 0;
-    if (password.length >= 8) strength += 25;
-    if (password.length >= 12) strength += 25;
-    if (/[a-z]/.test(password) && /[A-Z]/.test(password)) strength += 25;
-    if (/\d/.test(password)) strength += 15;
-    if (/[^a-zA-Z\d]/.test(password)) strength += 10;
-    return Math.min(strength, 100);
-  };
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const passwordStrength = getPasswordStrength(formData.password);
-
-  const handleSignup = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    // Validation
-    if (!formData.email || !formData.password || !formData.name) {
-      toast.error("All fields are required");
-      return;
-    }
-
-    if (formData.password.length < 8) {
-      toast.error("Password must be at least 8 characters");
-      return;
-    }
+  const handleSignup = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const e: Errors = {};
+    if (!form.name.trim()) e.name = "What should we call you?";
+    if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = "Enter a valid email.";
+    if (form.password.length < 8) e.password = "Use at least 8 characters.";
+    setErrors(e);
+    if (Object.keys(e).length) return;
 
     setLoading(true);
-
     try {
-      const supabase = createClient();
-
-      // Supabase signup
-      const { data, error } = await supabase.auth.signUp({
-        email: formData.email,
-        password: formData.password,
-        options: {
-          data: {
-            name: formData.name,
-          },
-        },
+      const { error } = await createClient().auth.signUp({
+        email: form.email,
+        password: form.password,
+        options: { data: { name: form.name.trim() }, emailRedirectTo: `${window.location.origin}/login` },
       });
-
       if (error) throw error;
-
-      // Success
-      toast.success("Account created! Check your email to confirm.");
-
-      // Redirect to login after 2 seconds
-      setTimeout(() => {
-        router.push("/login");
-      }, 2000);
-    } catch (error: any) {
-      console.error("Signup error:", error);
-      toast.error(error.message || "Failed to create account");
+      setSentTo(form.email);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Sign up failed.";
+      setErrors(/registered|exists/i.test(msg) ? { email: "That email already has an account. Sign in instead." } : { form: msg });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="relative w-full min-h-screen bg-background flex items-center justify-center py-8 md:py-0 overflow-hidden">
-      {/* Particle effect */}
-      <ParticleField density={100} />
-
-      {/* Grid pattern background */}
-      <div className="absolute inset-0 grid-pattern opacity-20" />
-
-      {/* Scanline effect */}
-      <div className="absolute inset-0 scan-effect" />
-
-      {/* Content */}
-      <motion.div
-        className="relative z-10 w-full max-w-5xl px-6 sm:px-8"
-        variants={pageVariants}
-        initial="hidden"
-        animate="visible"
-      >
-        <div className="grid md:grid-cols-2 gap-10 md:gap-16 items-center">
-          {/* LEFT - Branding */}
-          <motion.div
-            className="space-y-8 text-center md:text-left"
-            variants={leftColumnVariants}
-          >
-            {/* Logo */}
-            <motion.div
-              className="flex items-center justify-center md:justify-start space-x-3"
-              variants={itemVariants}
-            >
-              <Terminal className="w-12 h-12 text-primary" strokeWidth={1.5} />
-              <div>
-                <h1
-                  className="text-4xl tracking-tight text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  NEXUS<span className="text-primary">HUB</span>
-                </h1>
-                <p
-                  className="text-muted-foreground text-sm"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  v2.1.0
-                </p>
-              </div>
-            </motion.div>
-
-            {/* Heading */}
-            <motion.div className="space-y-4" variants={itemVariants}>
-              <h2 className="text-3xl text-foreground">
-                Create Your <span className="text-primary">Workspace</span>
-              </h2>
-              <p className="text-muted-foreground leading-relaxed">
-                Join the next generation of developers. Build, deploy, and scale
-                with confidence.
-              </p>
-            </motion.div>
-
-            {/* Terminal-style info box */}
-            <motion.div
-              className="terminal-glass-strong rounded-sm overflow-hidden border border-border/30 max-w-md mx-auto md:mx-0"
-              variants={itemVariants}
-            >
-              <div className="px-4 py-2 bg-secondary border-b border-border/30">
-                <span
-                  className="text-muted-foreground text-xs"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  features.log
-                </span>
-              </div>
-              <div
-                className="p-4 space-y-2 text-xs"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
-              >
-                <div className="text-foreground">
-                  <span className="text-primary">▸</span> AI-powered code
-                  assistance
-                </div>
-                <div className="text-foreground">
-                  <span className="text-primary">▸</span> Real-time
-                  collaboration
-                </div>
-                <div className="text-foreground">
-                  <span className="text-primary">▸</span> Unlimited projects &
-                  storage
-                </div>
-                <div className="text-muted-foreground mt-4">
-                  Everything you need to build.
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-
-          {/* RIGHT - Signup form */}
-          <motion.div
-            className="terminal-glass p-6 sm:p-8 rounded-sm border border-border/30"
-            variants={rightColumnVariants}
-          >
-            {/* Header */}
-            <motion.div className="mb-6" variants={itemVariants}>
-              <div className="inline-flex items-center space-x-2 px-3 py-1 bg-secondary border border-border/30 rounded-sm mb-4">
-                <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                <span
-                  className="text-muted-foreground text-xs"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  NEW ACCOUNT
-                </span>
-              </div>
-              <h3 className="text-2xl text-foreground mb-2">Sign Up</h3>
-              <p className="text-muted-foreground text-sm">
-                Create your developer account
-              </p>
-            </motion.div>
-
-            <form onSubmit={handleSignup} className="space-y-6">
-              {/* Name field */}
-              <motion.div className="space-y-2" variants={itemVariants}>
-                <label
-                  className="flex items-center space-x-2 text-sm text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  <User className="w-4 h-4" />
-                  <span>Full Name</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                  placeholder="John Doe"
-                  disabled={loading}
-                  className="w-full px-4 py-3 bg-secondary border border-border/30 rounded-sm text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors disabled:opacity-50"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                />
-              </motion.div>
-
-              {/* Email field */}
-              <motion.div className="space-y-2" variants={itemVariants}>
-                <label
-                  className="flex items-center space-x-2 text-sm text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  <Mail className="w-4 h-4" />
-                  <span>Email</span>
-                </label>
-                <input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
-                  placeholder="developer@nexus.dev"
-                  disabled={loading}
-                  className="w-full px-4 py-3 bg-secondary border border-border/30 rounded-sm text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors disabled:opacity-50"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                />
-              </motion.div>
-
-              {/* Password field */}
-              <motion.div className="space-y-2" variants={itemVariants}>
-                <label
-                  className="flex items-center space-x-2 text-sm text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  <Key className="w-4 h-4" />
-                  <span>Password</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={formData.password}
-                    onChange={(e) =>
-                      setFormData({ ...formData, password: e.target.value })
-                    }
-                    placeholder="••••••••"
-                    disabled={loading}
-                    className="w-full px-4 py-3 bg-secondary border border-border/30 rounded-sm text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors disabled:opacity-50"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-xs"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    {showPassword ? "HIDE" : "SHOW"}
-                  </button>
-                </div>
-
-                {/* Password Strength Indicator */}
-                {formData.password && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    className="mt-2"
-                  >
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1 h-1 bg-secondary rounded-none overflow-hidden border border-border/20">
-                        <motion.div
-                          className={`h-full ${
-                            passwordStrength < 40
-                              ? "bg-primary"
-                              : passwordStrength < 70
-                              ? "bg-yellow-500"
-                              : "bg-green-500"
-                          }`}
-                          initial={{ width: 0 }}
-                          animate={{ width: `${passwordStrength}%` }}
-                          transition={{ duration: 0.3 }}
-                        />
-                      </div>
-                      <span
-                        className="text-xs text-muted-foreground"
-                        style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                      >
-                        {passwordStrength < 40
-                          ? "WEAK"
-                          : passwordStrength < 70
-                          ? "MEDIUM"
-                          : "STRONG"}
-                      </span>
-                    </div>
-                  </motion.div>
-                )}
-              </motion.div>
-
-              {/* Submit button */}
-              <motion.button
-                type="submit"
-                disabled={loading}
-                className="group w-full flex items-center justify-center space-x-2 px-6 py-3 bg-primary text-primary-foreground rounded-sm hover:bg-destructive transition-all border border-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                variants={itemVariants}
-                whileHover={{ scale: loading ? 1 : 1.02 }}
-                whileTap={{ scale: loading ? 1 : 0.98 }}
-              >
-                {loading ? (
-                  <>
-                    <motion.div
-                      className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full"
-                      animate={{ rotate: 360 }}
-                      transition={{
-                        duration: 1,
-                        repeat: Infinity,
-                        ease: "linear",
-                      }}
-                    />
-                    <span>Creating Account...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Create Account</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </>
-                )}
-              </motion.button>
-
-              {/* Divider */}
-              <motion.div className="relative my-4" variants={itemVariants}>
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-border/30" />
-                </div>
-                <div className="relative flex justify-center text-xs">
-                  <span
-                    className="px-2 bg-secondary text-muted-foreground"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    OR
-                  </span>
-                </div>
-              </motion.div>
-
-              {/* Login link */}
-              <motion.div
-                className="text-center text-sm"
-                variants={itemVariants}
-              >
-                <span className="text-muted-foreground">
-                  Already have an account?{" "}
-                </span>
-                <Link
-                  href="/login"
-                  className="text-primary hover:text-destructive transition-colors"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  Sign in
-                </Link>
-              </motion.div>
-            </form>
-
-            {/* Footer note */}
-            <motion.div
-              className="mt-6 pt-6 border-t border-border/30"
-              variants={itemVariants}
-            >
-              <p
-                className="text-xs text-muted-foreground text-center"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
-              >
-                By signing up, you agree to our Terms and Privacy Policy
-              </p>
-            </motion.div>
-          </motion.div>
+    <AuthLayout
+      eyebrow="Create account"
+      title={
+        <>
+          Set up your <span className="text-signal">workspace</span>.
+        </>
+      }
+      lede="One place for the projects you show and the work behind them."
+      points={["Projects with repo and demo links", "A task board the agents keep tidy", "Files in Supabase storage, quota included"]}
+    >
+      {sentTo ? (
+        <div className="py-4 text-center" role="status">
+          <span className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full bg-signal-soft text-signal">
+            <MailCheck className="h-5 w-5" />
+          </span>
+          <h2 className="text-xl font-semibold text-ink">Check your inbox</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-2">
+            We sent a confirmation link to <span className="text-ink">{sentTo}</span>. Open it, then sign in.
+          </p>
+          <Link href="/login" className="btn btn-primary btn-lg mt-6 w-full">
+            Go to sign in <ArrowRight />
+          </Link>
         </div>
-      </motion.div>
-    </div>
+      ) : (
+        <>
+          <h2 className="text-xl font-semibold text-ink">Create your account</h2>
+          <p className="mt-1 text-sm text-ink-2">
+            Already have one?{" "}
+            <Link href="/login" className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-signal">
+              Sign in
+            </Link>
+          </p>
+
+          <form onSubmit={handleSignup} className="mt-6 space-y-4" noValidate>
+            {(["name", "email"] as const).map((k) => (
+              <div key={k}>
+                <label htmlFor={k} className="field-label">
+                  {k === "name" ? "Name" : "Email"}
+                </label>
+                <input
+                  id={k}
+                  type={k === "email" ? "email" : "text"}
+                  autoComplete={k === "email" ? "email" : "name"}
+                  value={form[k]}
+                  onChange={set(k)}
+                  placeholder={k === "email" ? "you@studio.dev" : "Ada Lovelace"}
+                  disabled={loading}
+                  aria-invalid={!!errors[k]}
+                  aria-describedby={errors[k] ? `${k}-err` : undefined}
+                  className="field"
+                />
+                {errors[k] && (
+                  <p id={`${k}-err`} className="mt-1.5 text-xs text-signal">
+                    {errors[k]}
+                  </p>
+                )}
+              </div>
+            ))}
+
+            <div>
+              <label htmlFor="password" className="field-label">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="password"
+                  type={show ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={form.password}
+                  onChange={set("password")}
+                  disabled={loading}
+                  aria-invalid={!!errors.password}
+                  aria-describedby="password-hint"
+                  className="field pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShow((s) => !s)}
+                  className="btn btn-ghost btn-icon btn-sm absolute right-1 top-1/2 -translate-y-1/2"
+                  aria-label={show ? "Hide password" : "Show password"}
+                  aria-pressed={show}
+                >
+                  {show ? <EyeOff /> : <Eye />}
+                </button>
+              </div>
+              <div className="mt-2 flex items-center gap-3" id="password-hint">
+                <div className="grid flex-1 grid-cols-4 gap-1" aria-hidden>
+                  {[0, 1, 2, 3].map((i) => (
+                    <span
+                      key={i}
+                      className={`h-1 rounded-full transition-colors ${
+                        i < score ? (score <= 1 ? "bg-signal" : score === 2 ? "bg-[var(--warning)]" : "bg-[var(--success)]") : "bg-surface-3"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="w-16 text-right font-mono text-[11px] text-ink-3">
+                  {form.password ? STRENGTH_LABEL[score] : "8+ chars"}
+                </span>
+              </div>
+              {errors.password && <p className="mt-1.5 text-xs text-signal">{errors.password}</p>}
+            </div>
+
+            {errors.form && <p className="rounded-[var(--radius-sm)] border border-signal/30 bg-signal-soft p-3 text-sm text-ink">{errors.form}</p>}
+
+            <button type="submit" disabled={loading} className="btn btn-primary btn-lg group w-full">
+              {loading && <Loader2 className="animate-spin" />}
+              {loading ? "Creating account…" : "Create account"}
+              {!loading && <ArrowRight className="transition-transform group-hover:translate-x-0.5" />}
+            </button>
+          </form>
+        </>
+      )}
+    </AuthLayout>
   );
 }

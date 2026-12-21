@@ -1,399 +1,161 @@
 "use client";
 
-import { useState } from "react";
-import { motion, easeOut } from "motion/react";
-import { createClient } from "@/lib/supabase/client";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { ArrowRight, Key, Mail, Terminal, User } from "lucide-react";
-import Link from "next/link";
-import ParticleField from "../components/effects/ParticleField";
-
 /**
- * LOGIN PAGE - Matches NexusHub Design System
- *
- * Design Elements:
- * - Terminal icon logo with NEXUSHUB branding
- * - IBM Plex Mono typography
- * - Two-column layout (branding left, form right)
- * - Terminal-style info boxes
- * - Consistent color palette (#DC2626 red accent)
- *
- * Authentication:
- * - Supabase email/password login
- * - Session stored in httpOnly cookies
- * - Redirects to /dashboard on success
+ * SIGN IN — Supabase email + password. Errors sit under the field they belong
+ * to; the session lands in cookies and middleware lets /dashboard through.
  */
 
-// Page-level animation variants
-const pageVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      duration: 0.6,
-      ease: easeOut,
-      when: "beforeChildren",
-      staggerChildren: 0.15,
-    },
-  },
-};
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { createClient } from "@/lib/supabase/client";
+import AuthLayout from "../components/layout/AuthLayout";
 
-const leftColumnVariants = {
-  hidden: { opacity: 0, x: -40 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: {
-      duration: 0.8,
-      ease: easeOut,
-      staggerChildren: 0.1,
-    },
-  },
-};
-
-const rightColumnVariants = {
-  hidden: { opacity: 0, x: 40 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: {
-      duration: 0.8,
-      ease: easeOut,
-      staggerChildren: 0.08,
-    },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.5, ease: easeOut },
-  },
-};
+type Errors = Partial<Record<"email" | "password" | "form", string>>;
 
 export default function LoginPage() {
   const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-    remember: false,
-  });
+  const [errors, setErrors] = useState<Errors>({});
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const validate = (): Errors => {
+    const e: Errors = {};
+    if (!/^\S+@\S+\.\S+$/.test(email)) e.email = "Enter the email you signed up with.";
+    if (!password) e.password = "Enter your password.";
+    return e;
+  };
 
-    if (!formData.email || !formData.password) {
-      toast.error("Email and password are required");
-      return;
-    }
+  const handleLogin = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const e = validate();
+    setErrors(e);
+    if (Object.keys(e).length) return;
 
     setLoading(true);
-
     try {
-      const supabase = createClient();
-
-      // Supabase login
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: formData.email,
-        password: formData.password,
-      });
-
+      const { error } = await createClient().auth.signInWithPassword({ email, password });
       if (error) throw error;
-
-      // Success - session is automatically stored in cookies
-      toast.success("Welcome back!");
-
-      // Redirect to dashboard
-      router.push("/dashboard");
-    } catch (error: any) {
-      console.error("Login error:", error);
-      toast.error(error.message || "Invalid credentials");
-    } finally {
+      toast.success("Welcome back.");
+      router.replace("/dashboard");
+      router.refresh();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Sign in failed.";
+      setErrors(/invalid/i.test(msg) ? { password: "That email and password don't match." } : { form: msg });
       setLoading(false);
     }
   };
 
+  const handleReset = async () => {
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      setErrors({ email: "Type your email first, then ask for a reset link." });
+      return;
+    }
+    const { error } = await createClient().auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/login`,
+    });
+    if (error) toast.error(error.message);
+    else toast.success(`Reset link sent to ${email}.`);
+  };
+
   return (
-    <div className="relative w-full min-h-screen bg-background flex items-center justify-center py-8 md:py-0 overflow-hidden">
-      {/* Particle effect */}
-      <ParticleField density={100} />
+    <AuthLayout
+      eyebrow="Sign in"
+      title={
+        <>
+          Back to your <span className="text-signal">workspace</span>.
+        </>
+      }
+      lede="Your board, projects and agent runs are where you left them."
+      points={[
+        "Agents that triage, plan and audit on your own data",
+        "A 3D system map of every module",
+        "⌘K to add a task from anywhere",
+      ]}
+    >
+      <h2 className="text-xl font-semibold text-ink">Sign in</h2>
+      <p className="mt-1 text-sm text-ink-2">
+        New here?{" "}
+        <Link href="/signup" className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-signal">
+          Create an account
+        </Link>
+      </p>
 
-      {/* Grid pattern background */}
-      <div className="absolute inset-0 grid-pattern opacity-20" />
-
-      {/* Scanline effect */}
-      <div className="absolute inset-0 scan-effect" />
-
-      {/* Content */}
-      <motion.div
-        className="relative z-10 w-full max-w-5xl px-6 sm:px-8"
-        variants={pageVariants}
-        initial="hidden"
-        animate="visible"
-      >
-        <div className="grid md:grid-cols-2 gap-10 md:gap-16 items-center">
-          {/* LEFT - Branding */}
-          <motion.div
-            className="space-y-8 text-center md:text-left"
-            variants={leftColumnVariants}
-          >
-            {/* Logo */}
-            <motion.div
-              className="flex items-center justify-center md:justify-start space-x-3"
-              variants={itemVariants}
-            >
-              <Terminal className="w-12 h-12 text-primary" strokeWidth={1.5} />
-              <div>
-                <h1
-                  className="text-4xl tracking-tight text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  NEXUS<span className="text-primary">HUB</span>
-                </h1>
-                <p
-                  className="text-muted-foreground text-sm"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  v2.1.0
-                </p>
-              </div>
-            </motion.div>
-
-            {/* Heading */}
-            <motion.div className="space-y-4" variants={itemVariants}>
-              <h2 className="text-3xl text-foreground">
-                Access <span className="text-primary">Terminal</span>
-              </h2>
-              <p className="text-muted-foreground leading-relaxed">
-                Authenticate to access your development environment. Your
-                workspace awaits.
-              </p>
-            </motion.div>
-
-            {/* Terminal-style info box */}
-            <motion.div
-              className="terminal-glass-strong rounded-sm overflow-hidden border border-border/30 max-w-md mx-auto md:mx-0"
-              variants={itemVariants}
-            >
-              <div className="px-4 py-2 bg-secondary border-b border-border/30">
-                <span
-                  className="text-muted-foreground text-xs"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  system_info.log
-                </span>
-              </div>
-              <div
-                className="p-4 space-y-2 text-xs"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
-              >
-                <div className="text-foreground">
-                  <span className="text-primary">▸</span> Encrypted connection
-                  established
-                </div>
-                <div className="text-foreground">
-                  <span className="text-primary">▸</span> SSH tunnel active on
-                  port 22
-                </div>
-                <div className="text-foreground">
-                  <span className="text-primary">▸</span> Authentication
-                  required
-                </div>
-                <div className="text-muted-foreground mt-4">
-                  Security first, always.
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-
-          {/* RIGHT - Login form */}
-          <motion.div
-            className="terminal-glass p-6 sm:p-8 rounded-sm border border-border/30"
-            variants={rightColumnVariants}
-          >
-            {/* Header */}
-            <motion.div className="mb-6" variants={itemVariants}>
-              <div className="inline-flex items-center space-x-2 px-3 py-1 bg-secondary border border-border/30 rounded-sm mb-4">
-                <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                <span
-                  className="text-muted-foreground text-xs"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  SECURE LOGIN
-                </span>
-              </div>
-              <h3 className="text-2xl text-foreground mb-2">Sign In</h3>
-              <p className="text-muted-foreground text-sm">
-                Enter your credentials to continue
-              </p>
-            </motion.div>
-
-            <form onSubmit={handleLogin} className="space-y-6">
-              {/* Email field */}
-              <motion.div className="space-y-2" variants={itemVariants}>
-                <label
-                  className="flex items-center space-x-2 text-sm text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  <Mail className="w-4 h-4" />
-                  <span>Email</span>
-                </label>
-                <input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
-                  placeholder="developer@nexus.dev"
-                  disabled={loading}
-                  className="w-full px-4 py-3 bg-secondary border border-border/30 rounded-sm text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors disabled:opacity-50"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                />
-              </motion.div>
-
-              {/* Password field */}
-              <motion.div className="space-y-2" variants={itemVariants}>
-                <label
-                  className="flex items-center space-x-2 text-sm text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  <Key className="w-4 h-4" />
-                  <span>Password</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={formData.password}
-                    onChange={(e) =>
-                      setFormData({ ...formData, password: e.target.value })
-                    }
-                    placeholder="••••••••"
-                    disabled={loading}
-                    className="w-full px-4 py-3 bg-secondary border border-border/30 rounded-sm text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary transition-colors disabled:opacity-50"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-xs"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    {showPassword ? "HIDE" : "SHOW"}
-                  </button>
-                </div>
-              </motion.div>
-
-              {/* Remember me & forgot password */}
-              <motion.div
-                className="flex flex-col sm:flex-row items-center justify-between text-sm gap-4"
-                variants={itemVariants}
-              >
-                <label className="flex items-center space-x-2 text-muted-foreground cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.remember}
-                    onChange={(e) =>
-                      setFormData({ ...formData, remember: e.target.checked })
-                    }
-                    className="w-4 h-4 bg-secondary border border-border/30 rounded-sm checked:bg-primary checked:border-primary"
-                  />
-                  <span style={{ fontFamily: "IBM Plex Mono, monospace" }}>
-                    Remember me
-                  </span>
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-primary hover:text-destructive transition-colors"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  Forgot password?
-                </Link>
-              </motion.div>
-
-              {/* Submit button */}
-              <motion.button
-                type="submit"
-                disabled={loading}
-                className="group w-full flex items-center justify-center space-x-2 px-6 py-3 bg-primary text-primary-foreground rounded-sm hover:bg-destructive transition-all border border-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                variants={itemVariants}
-                whileHover={{ scale: loading ? 1 : 1.02 }}
-                whileTap={{ scale: loading ? 1 : 0.98 }}
-              >
-                {loading ? (
-                  <>
-                    <motion.div
-                      className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full"
-                      animate={{ rotate: 360 }}
-                      transition={{
-                        duration: 1,
-                        repeat: Infinity,
-                        ease: "linear",
-                      }}
-                    />
-                    <span>Authenticating...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Access System</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </>
-                )}
-              </motion.button>
-
-              {/* Divider */}
-              <motion.div className="relative my-4" variants={itemVariants}>
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-border/30" />
-                </div>
-                <div className="relative flex justify-center text-xs">
-                  <span
-                    className="px-2 bg-secondary text-muted-foreground"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    OR
-                  </span>
-                </div>
-              </motion.div>
-
-              {/* Sign up link */}
-              <motion.div
-                className="text-center text-sm"
-                variants={itemVariants}
-              >
-                <span className="text-muted-foreground">
-                  Don&apos;t have an account?{" "}
-                </span>
-                <Link
-                  href="/signup"
-                  className="text-primary hover:text-destructive transition-colors"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  Create one
-                </Link>
-              </motion.div>
-            </form>
-
-            {/* Footer note */}
-            <motion.div
-              className="mt-6 pt-6 border-t border-border/30"
-              variants={itemVariants}
-            >
-              <p
-                className="text-xs text-muted-foreground text-center"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
-              >
-                Protected by military-grade encryption
-              </p>
-            </motion.div>
-          </motion.div>
+      <form onSubmit={handleLogin} className="mt-6 space-y-4" noValidate>
+        <div>
+          <label htmlFor="email" className="field-label">
+            Email
+          </label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@studio.dev"
+            disabled={loading}
+            aria-invalid={!!errors.email}
+            aria-describedby={errors.email ? "email-err" : undefined}
+            className="field"
+          />
+          {errors.email && (
+            <p id="email-err" className="mt-1.5 text-xs text-signal">
+              {errors.email}
+            </p>
+          )}
         </div>
-      </motion.div>
-    </div>
+
+        <div>
+          <div className="flex items-center justify-between">
+            <label htmlFor="password" className="field-label">
+              Password
+            </label>
+            <button type="button" onClick={handleReset} className="mb-1.5 text-xs text-ink-3 hover:text-ink">
+              Forgot it?
+            </button>
+          </div>
+          <div className="relative">
+            <input
+              id="password"
+              type={show ? "text" : "password"}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={loading}
+              aria-invalid={!!errors.password}
+              aria-describedby={errors.password ? "password-err" : undefined}
+              className="field pr-12"
+            />
+            <button
+              type="button"
+              onClick={() => setShow((s) => !s)}
+              className="btn btn-ghost btn-icon btn-sm absolute right-1 top-1/2 -translate-y-1/2"
+              aria-label={show ? "Hide password" : "Show password"}
+              aria-pressed={show}
+            >
+              {show ? <EyeOff /> : <Eye />}
+            </button>
+          </div>
+          {errors.password && (
+            <p id="password-err" className="mt-1.5 text-xs text-signal">
+              {errors.password}
+            </p>
+          )}
+        </div>
+
+        {errors.form && <p className="rounded-[var(--radius-sm)] border border-signal/30 bg-signal-soft p-3 text-sm text-ink">{errors.form}</p>}
+
+        <button type="submit" disabled={loading} className="btn btn-primary btn-lg group w-full">
+          {loading ? <Loader2 className="animate-spin" /> : null}
+          {loading ? "Signing in…" : "Sign in"}
+          {!loading && <ArrowRight className="transition-transform group-hover:translate-x-0.5" />}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

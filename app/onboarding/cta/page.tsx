@@ -5,6 +5,5 @@ import { useRouter } from "next/navigation";
 
 export default function OnboardingCTAPage() {
   const router = useRouter();
-
-  return <OnboardingCTA onSignIn={() => router.push("/login")} />;
+  return <OnboardingCTA onSignIn={() => router.push("/login")} onSignUp={() => router.push("/signup")} />;
 }

@@ -1,826 +1,687 @@
 "use client";
 
-import { getProfile, updateProfile, uploadAvatar } from "@/lib/api/profile";
+/**
+ * PROFILE — one identity card and the numbers behind it. Viewing and editing
+ * share one layout: "Edit profile" swaps the text for fields in place, so
+ * nothing jumps and the person never loses where they were.
+ */
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { motion } from "motion/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  getProfileStats,
-  getRecentActivity,
-  type ProfileStats,
-  type RecentActivity,
-} from "@/lib/api/profile-stats";
-import { useAuthStore } from "@/lib/store/auth-store";
-import {
-  ArrowLeft,
-  Code,
-  Edit,
+  Activity,
+  Camera,
+  CheckSquare,
+  FolderKanban,
   Github,
+  HardDrive,
   Linkedin,
+  Loader2,
   Mail,
   MapPin,
-  Shield,
-  Twitter,
-  User,
-  Activity,
-  X,
+  Pencil,
   Plus,
-  Upload,
+  Sparkles,
+  Twitter,
+  X,
 } from "lucide-react";
-import { useState, FormEvent, useEffect, useRef } from "react";
+import { toast } from "sonner";
+import { useAuthStore } from "@/lib/store/auth-store";
+import { getProfile, updateProfile, uploadAvatar } from "@/lib/api/profile";
+import { getProfileStats, getRecentActivity } from "@/lib/api/profile-stats";
+import type { Profile } from "@/lib/types/database";
+import { EmptyState, PageHeader, StatTile, enter } from "../ui/kit";
 
 interface ProfileScreenProps {
   onNavigate: (screen: string) => void;
 }
 
-interface ProfileData {
+/** The editable part of a profile, every field a plain string for inputs. */
+interface Draft {
   name: string;
   handle: string;
-  bio: string;
-  email: string;
-  location: string;
   role: string;
+  location: string;
+  email: string;
+  bio: string;
   github_url: string;
   linkedin_url: string;
   twitter_url: string;
-  avatar_url: string | null;
+  skills: string[];
 }
 
-const ProfileScreen = ({ onNavigate }: ProfileScreenProps) => {
-  // --- GET CURRENT USER ---
+const toDraft = (p: Profile | undefined): Draft => ({
+  name: p?.name ?? "",
+  handle: p?.handle ?? "",
+  role: p?.role ?? "",
+  location: p?.location ?? "",
+  email: p?.email ?? "",
+  bio: p?.bio ?? "",
+  github_url: p?.github_url ?? "",
+  linkedin_url: p?.linkedin_url ?? "",
+  twitter_url: p?.twitter_url ?? "",
+  skills: Array.isArray(p?.skills) ? (p?.skills as string[]) : [],
+});
+
+/** Accept "github.com/me", "@me" or a full URL; store a full URL. */
+function normaliseUrl(value: string, host: string) {
+  const v = value.trim();
+  if (!v) return "";
+  if (/^https?:\/\//i.test(v)) return v;
+  if (v.startsWith("@")) return `https://${host}/${v.slice(1)}`;
+  if (v.includes(".")) return `https://${v}`;
+  return `https://${host}/${v}`;
+}
+
+/** Show a link without its scheme so it fits on one line. */
+const prettyUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("") || "?";
+
+export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
   const { user } = useAuthStore();
+  const uid = user?.id;
+  const isGuest = Boolean(user?.is_anonymous);
+  const queryClient = useQueryClient();
 
-  // --- LOADING & ERROR STATES ---
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
-
-  // --- EDIT MODE FLAG ---
-  const [isEditing, setIsEditing] = useState(false);
-
-  // --- FILE INPUT REF ---
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // --- PROFILE STATE ---
-  const [profile, setProfile] = useState<ProfileData>({
-    name: "",
-    handle: "",
-    bio: "",
-    email: "",
-    location: "",
-    role: "",
-    github_url: "",
-    linkedin_url: "",
-    twitter_url: "",
-    avatar_url: null,
+  const profileQuery = useQuery({
+    queryKey: ["profile", uid],
+    queryFn: () => getProfile(uid!),
+    enabled: !!uid,
+  });
+  const statsQuery = useQuery({
+    queryKey: ["profile-stats", uid],
+    queryFn: () => getProfileStats(uid!),
+    enabled: !!uid,
+  });
+  const activityQuery = useQuery({
+    queryKey: ["profile-activity", uid],
+    queryFn: () => getRecentActivity(uid!, 6),
+    enabled: !!uid,
   });
 
-  // --- STATS STATE (from database) ---
-  const [stats, setStats] = useState<ProfileStats>({
-    totalProjects: 0,
-    activeProjects: 0,
-    totalTasks: 0,
-    completedTasks: 0,
-    totalFiles: 0,
-    totalStars: 0,
-  });
+  const profile = profileQuery.data;
+  const stats = statsQuery.data;
 
-  // --- SKILLS STATE (from database) ---
-  const [skills, setSkills] = useState<string[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<Draft>(() => toDraft(undefined));
   const [newSkill, setNewSkill] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  // --- ACTIVITIES STATE (from database) ---
-  const [activities, setActivities] = useState<RecentActivity[]>([]);
-
-  // --- FETCH ALL DATA ON COMPONENT LOAD ---
+  // Keep the draft in step with the server copy whenever we are not editing.
   useEffect(() => {
-    const fetchAllData = async () => {
-      if (!user?.id) {
-        setError("No user logged in");
-        setIsLoading(false);
-        return;
-      }
+    if (!editing) setDraft(toDraft(profile));
+  }, [profile, editing]);
 
-      try {
-        setIsLoading(true);
-        setError(null);
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
+    setDraft((d) => ({ ...d, [key]: value }));
 
-        // Fetch profile, stats, and activities in parallel
-        const [profileData, statsData, activitiesData] = await Promise.all([
-          getProfile(user.id),
-          getProfileStats(user.id),
-          getRecentActivity(user.id, 5),
-        ]);
-
-        // Update profile state
-        setProfile({
-          name: profileData.name || "",
-          handle: profileData.handle || "",
-          bio: profileData.bio || "",
-          email: profileData.email || "",
-          location: profileData.location || "",
-          role: profileData.role || "",
-          github_url: profileData.github_url || "",
-          linkedin_url: profileData.linkedin_url || "",
-          twitter_url: profileData.twitter_url || "",
-          avatar_url: profileData.avatar_url,
-        });
-
-        // Update skills (from JSONB array in database)
-        setSkills(profileData.skills || []);
-
-        // Update stats
-        setStats(statsData);
-
-        // Update activities
-        setActivities(activitiesData);
-      } catch (err) {
-        console.error("Error fetching profile data:", err);
-        setError(err instanceof Error ? err.message : "Failed to load profile");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchAllData();
-  }, [user?.id]);
-
-  // --- HANDLERS ---
-
-  const toggleEdit = async () => {
-    // If currently editing, SAVE changes to database
-    if (isEditing) {
-      if (!user?.id) {
-        setError("No user logged in");
-        return;
-      }
-
-      try {
-        setIsSaving(true);
-        setError(null);
-
-        // Save profile with ALL fields including social links and skills
-        await updateProfile(user.id, {
-          name: profile.name,
-          handle: profile.handle,
-          bio: profile.bio,
-          email: profile.email,
-          location: profile.location,
-          role: profile.role,
-          github_url: profile.github_url,
-          linkedin_url: profile.linkedin_url,
-          twitter_url: profile.twitter_url,
-          skills: skills, // Save skills array
-        });
-
-        console.log("Profile saved successfully!");
-      } catch (err) {
-        console.error("Error saving profile:", err);
-        setError(err instanceof Error ? err.message : "Failed to save profile");
-        return; // Don't exit edit mode on error
-      } finally {
-        setIsSaving(false);
-      }
+  const addSkill = () => {
+    const s = newSkill.trim();
+    if (!s) return;
+    if (!draft.skills.some((x) => x.toLowerCase() === s.toLowerCase())) {
+      set("skills", [...draft.skills, s]);
     }
-
-    // Toggle edit mode
-    setIsEditing((prev) => !prev);
-  };
-
-  const handleProfileChange = (field: keyof ProfileData, value: string) => {
-    setProfile((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleAddSkill = (e: FormEvent) => {
-    e.preventDefault();
-    if (!newSkill.trim()) return;
-    setSkills((prev) => [...prev, newSkill.trim()]);
     setNewSkill("");
   };
 
-  const handleRemoveSkill = (skill: string) => {
-    setSkills((prev) => prev.filter((s) => s !== skill));
-  };
-
-  const handleAvatarClick = () => {
-    if (isEditing && fileInputRef.current) {
-      fileInputRef.current.click();
+  const save = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!uid) return;
+    if (!draft.name.trim()) {
+      toast.error("Add a display name first");
+      return;
     }
-  };
-
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !user?.id) return;
-
+    setSaving(true);
     try {
-      setIsUploadingAvatar(true);
-      setError(null);
-
-      const updatedProfile = await uploadAvatar(user.id, file);
-      setProfile((prev) => ({
-        ...prev,
-        avatar_url: updatedProfile.avatar_url,
-      }));
-
-      console.log("Avatar uploaded successfully!");
+      const updated = await updateProfile(uid, {
+        name: draft.name.trim(),
+        handle: draft.handle.trim().replace(/^@/, "") || null,
+        role: draft.role.trim(),
+        location: draft.location.trim(),
+        email: draft.email.trim() || null,
+        bio: draft.bio.trim(),
+        github_url: normaliseUrl(draft.github_url, "github.com") || null,
+        linkedin_url: normaliseUrl(draft.linkedin_url, "linkedin.com/in") || null,
+        twitter_url: normaliseUrl(draft.twitter_url, "x.com") || null,
+        skills: draft.skills,
+      });
+      queryClient.setQueryData(["profile", uid], updated);
+      setEditing(false);
+      toast.success("Profile saved");
     } catch (err) {
-      console.error("Error uploading avatar:", err);
-      setError(err instanceof Error ? err.message : "Failed to upload avatar");
+      toast.error(err instanceof Error ? err.message : "Couldn't save your profile");
     } finally {
-      setIsUploadingAvatar(false);
+      setSaving(false);
     }
   };
+
+  const cancel = () => {
+    setDraft(toDraft(profile));
+    setEditing(false);
+  };
+
+  const onAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !uid) return;
+    setUploading(true);
+    try {
+      const updated = await uploadAvatar(uid, file);
+      queryClient.setQueryData(["profile", uid], updated);
+      toast.success("Photo updated");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const loading = profileQuery.isLoading;
+  const completion =
+    stats && stats.totalTasks > 0 ? Math.round((stats.completedTasks / stats.totalTasks) * 100) : 0;
+
+  const socials = [
+    { key: "github_url" as const, label: "GitHub", icon: Github, host: "github.com", placeholder: "github.com/you" },
+    { key: "linkedin_url" as const, label: "LinkedIn", icon: Linkedin, host: "linkedin.com/in", placeholder: "linkedin.com/in/you" },
+    { key: "twitter_url" as const, label: "X", icon: Twitter, host: "x.com", placeholder: "@you" },
+  ];
+
+  const headerActions = editing ? (
+    <>
+      <button type="button" className="btn btn-secondary" onClick={cancel} disabled={saving}>
+        Cancel
+      </button>
+      <button type="submit" form="profile-form" className="btn btn-primary" disabled={saving}>
+        {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+        {saving ? "Saving" : "Save profile"}
+      </button>
+    </>
+  ) : (
+    <button
+      type="button"
+      className="btn btn-secondary"
+      onClick={() => setEditing(true)}
+      disabled={loading || !!profileQuery.error}
+    >
+      <Pencil className="h-4 w-4" aria-hidden />
+      Edit profile
+    </button>
+  );
+
+  if (profileQuery.error) {
+    return (
+      <div className="page">
+        <PageHeader title="USER_PROFILE" path="developer_credentials" />
+        <EmptyState
+          icon={Activity}
+          title="Couldn't load your profile"
+          body={profileQuery.error instanceof Error ? profileQuery.error.message : undefined}
+          action={
+            <button className="btn btn-secondary" onClick={() => profileQuery.refetch()}>
+              Try again
+            </button>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
-    <div className="relative w-full h-screen bg-background overflow-hidden">
-      {/* LOADING STATE */}
-      {isLoading && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-          <div className="terminal-glass-strong p-8 rounded-sm border border-border/30">
-            <p className="text-sm text-muted-foreground font-mono">
-              LOADING_PROFILE...
+    <div className="page">
+      <PageHeader
+        title="USER_PROFILE"
+        path={editing ? "editing · changes apply when you save" : "developer_credentials"}
+        actions={headerActions}
+      />
+
+      {isGuest && (
+        <motion.div
+          {...enter(0.04)}
+          className="panel mb-6 flex flex-col gap-3 border-signal/30 bg-signal-soft p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-3">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-signal" aria-hidden />
+            <p className="text-sm text-ink-2">
+              <span className="font-medium text-ink">You&apos;re exploring as a guest.</span> This sample
+              workspace is temporary. Create an account to keep a workspace of your own.
             </p>
           </div>
-        </div>
+          <Link href="/signup" className="btn btn-primary btn-sm shrink-0 self-start sm:self-auto">
+            Create account
+          </Link>
+        </motion.div>
       )}
 
-      {/* ERROR STATE */}
-      {error && (
-        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-50">
-          <div className="terminal-glass-strong p-4 rounded-sm border border-destructive/50 bg-destructive/10">
-            <p className="text-sm text-destructive font-mono">ERROR: {error}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Grid pattern background */}
-      <div className="absolute inset-0 grid-pattern opacity-20" />
-
-      {/* Header */}
-      <div className="relative z-10 border-b border-border/30 bg-background/80 backdrop-blur-xl">
-        <div className="max-w-[1600px] mx-auto px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <button
-                onClick={() => onNavigate("dashboard")}
-                className="p-2 hover:bg-secondary rounded-sm transition-colors"
-              >
-                <ArrowLeft
-                  className="w-5 h-5 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-              </button>
-              <div>
-                <h1
-                  className="text-xl text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  USER_PROFILE
-                </h1>
-                <p
-                  className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  DEVELOPER_CREDENTIALS
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={toggleEdit}
-              disabled={isSaving}
-              className="flex items-center space-x-2 px-4 py-2 bg-primary text-primary-foreground rounded-sm hover:bg-destructive transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
-            >
-              <Edit className="w-4 h-4" />
-              <span>
-                {isEditing
-                  ? isSaving
-                    ? "Saving..."
-                    : "Save Changes"
-                  : "Edit Profile"}
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Main content */}
-      <div className="relative z-10 max-w-[1200px] mx-auto px-8 py-8 h-[calc(100vh-80px)] overflow-y-auto">
-        <div className="grid md:grid-cols-3 gap-8">
-          {/* Left sidebar - Profile card */}
-          <div className="space-y-6">
-            {/* Avatar and basic info */}
-            <div className="terminal-glass-strong p-6 rounded-sm border border-border/30 text-center">
-              {/* Avatar */}
-              <div className="relative w-24 h-24 mx-auto mb-4">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleAvatarUpload}
-                  className="hidden"
-                />
-                <div
-                  onClick={handleAvatarClick}
-                  className={`w-full h-full bg-secondary border-2 border-primary rounded-sm flex items-center justify-center overflow-hidden ${isEditing ? "cursor-pointer hover:border-destructive transition-colors" : ""}`}
-                >
-                  {isUploadingAvatar ? (
-                    <p className="text-xs text-muted-foreground">
-                      Uploading...
-                    </p>
-                  ) : profile.avatar_url ? (
-                    <img
-                      src={profile.avatar_url}
-                      alt={profile.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <User
-                      className="w-12 h-12 text-primary"
-                      strokeWidth={1.5}
-                    />
-                  )}
-                </div>
-                {isEditing && (
-                  <div className="absolute bottom-0 right-0 bg-primary text-primary-foreground rounded-full p-1">
-                    <Upload className="w-3 h-3" />
-                  </div>
-                )}
-              </div>
-
-              {isEditing ? (
-                <>
-                  <input
-                    type="text"
-                    value={profile.name}
-                    onChange={(e) =>
-                      handleProfileChange("name", e.target.value)
-                    }
-                    placeholder="Your Name"
-                    className="w-full mb-2 bg-input border border-border/40 rounded-sm px-3 py-2 text-foreground text-center text-lg"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  />
-                  <input
-                    type="text"
-                    value={profile.handle}
-                    onChange={(e) =>
-                      handleProfileChange("handle", e.target.value)
-                    }
-                    placeholder="@handle"
-                    className="w-full mb-4 bg-input border border-border/40 rounded-sm px-3 py-1 text-muted-foreground text-center text-sm"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  />
-                </>
-              ) : (
-                <>
-                  <h2 className="text-2xl text-foreground mb-1">
-                    {profile.name || "Anonymous User"}
-                  </h2>
-                  <p
-                    className="text-sm text-muted-foreground mb-4"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    {profile.handle || "@user"}
-                  </p>
-                </>
-              )}
-
-              <div className="inline-flex items-center space-x-2 px-3 py-1 bg-secondary border border-border/30 rounded-sm mb-4">
-                <Shield className="w-3 h-3 text-success" />
-                <span
-                  className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  VERIFIED
-                </span>
-              </div>
-
-              {isEditing ? (
-                <textarea
-                  value={profile.bio}
-                  onChange={(e) => handleProfileChange("bio", e.target.value)}
-                  placeholder="Short bio..."
-                  className="w-full bg-input border border-border/40 rounded-sm px-3 py-2 text-sm text-muted-foreground leading-relaxed"
-                  rows={3}
-                />
-              ) : (
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  {profile.bio || "No bio yet."}
-                </p>
-              )}
-            </div>
-
-            {/* Contact info */}
-            <div className="terminal-glass-strong p-6 rounded-sm border border-border/30">
-              <h3
-                className="text-sm text-foreground mb-4"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
-              >
-                CONTACT_INFO
-              </h3>
-              <div className="space-y-3 text-sm">
-                <div className="flex items-center space-x-3">
-                  <Mail className="w-4 h-4 text-primary" strokeWidth={1.5} />
-                  {isEditing ? (
-                    <input
-                      type="email"
-                      value={profile.email}
-                      onChange={(e) =>
-                        handleProfileChange("email", e.target.value)
-                      }
-                      placeholder="email@example.com"
-                      className="flex-1 bg-input border border-border/40 rounded-sm px-2 py-1 text-muted-foreground"
-                    />
-                  ) : (
-                    <span className="text-muted-foreground">
-                      {profile.email || "No email"}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center space-x-3">
-                  <MapPin className="w-4 h-4 text-primary" strokeWidth={1.5} />
-                  {isEditing ? (
-                    <input
-                      type="text"
-                      value={profile.location}
-                      onChange={(e) =>
-                        handleProfileChange("location", e.target.value)
-                      }
-                      placeholder="City, Country"
-                      className="flex-1 bg-input border border-border/40 rounded-sm px-2 py-1 text-muted-foreground"
-                    />
-                  ) : (
-                    <span className="text-muted-foreground">
-                      {profile.location || "Location not set"}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center space-x-3">
-                  <Code className="w-4 h-4 text-primary" strokeWidth={1.5} />
-                  {isEditing ? (
-                    <input
-                      type="text"
-                      value={profile.role}
-                      onChange={(e) =>
-                        handleProfileChange("role", e.target.value)
-                      }
-                      placeholder="Your Role"
-                      className="flex-1 bg-input border border-border/40 rounded-sm px-2 py-1 text-muted-foreground"
-                    />
-                  ) : (
-                    <span className="text-muted-foreground">
-                      {profile.role || "No role set"}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Social links */}
-            <div className="terminal-glass-strong p-6 rounded-sm border border-border/30">
-              <h3
-                className="text-sm text-foreground mb-4"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
-              >
-                SOCIAL_LINKS
-              </h3>
-              <div className="space-y-2">
-                {/* GitHub */}
-                {isEditing ? (
-                  <div className="flex items-center gap-2">
-                    <Github
-                      className="w-4 h-4 text-muted-foreground"
-                      strokeWidth={1.5}
-                    />
-                    <input
-                      type="url"
-                      value={profile.github_url}
-                      onChange={(e) =>
-                        handleProfileChange("github_url", e.target.value)
-                      }
-                      placeholder="https://github.com/username"
-                      className="flex-1 bg-input border border-border/40 rounded-sm px-2 py-1 text-xs text-muted-foreground"
-                    />
-                  </div>
-                ) : profile.github_url ? (
-                  <a
-                    href={profile.github_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between p-3 bg-secondary border border-border/30 rounded-sm hover:border-primary/50 transition-colors group"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <Github
-                        className="w-4 h-4 text-muted-foreground group-hover:text-foreground"
-                        strokeWidth={1.5}
-                      />
-                      <span className="text-sm text-muted-foreground group-hover:text-foreground">
-                        GitHub
-                      </span>
-                    </div>
-                    <span
-                      className="text-xs text-muted-foreground"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                    >
-                      →
-                    </span>
-                  </a>
-                ) : null}
-
-                {/* LinkedIn */}
-                {isEditing ? (
-                  <div className="flex items-center gap-2">
-                    <Linkedin
-                      className="w-4 h-4 text-muted-foreground"
-                      strokeWidth={1.5}
-                    />
-                    <input
-                      type="url"
-                      value={profile.linkedin_url}
-                      onChange={(e) =>
-                        handleProfileChange("linkedin_url", e.target.value)
-                      }
-                      placeholder="https://linkedin.com/in/username"
-                      className="flex-1 bg-input border border-border/40 rounded-sm px-2 py-1 text-xs text-muted-foreground"
-                    />
-                  </div>
-                ) : profile.linkedin_url ? (
-                  <a
-                    href={profile.linkedin_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between p-3 bg-secondary border border-border/30 rounded-sm hover:border-primary/50 transition-colors group"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <Linkedin
-                        className="w-4 h-4 text-muted-foreground group-hover:text-foreground"
-                        strokeWidth={1.5}
-                      />
-                      <span className="text-sm text-muted-foreground group-hover:text-foreground">
-                        LinkedIn
-                      </span>
-                    </div>
-                    <span
-                      className="text-xs text-muted-foreground"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                    >
-                      →
-                    </span>
-                  </a>
-                ) : null}
-
-                {/* Twitter */}
-                {isEditing ? (
-                  <div className="flex items-center gap-2">
-                    <Twitter
-                      className="w-4 h-4 text-muted-foreground"
-                      strokeWidth={1.5}
-                    />
-                    <input
-                      type="url"
-                      value={profile.twitter_url}
-                      onChange={(e) =>
-                        handleProfileChange("twitter_url", e.target.value)
-                      }
-                      placeholder="https://twitter.com/username"
-                      className="flex-1 bg-input border border-border/40 rounded-sm px-2 py-1 text-xs text-muted-foreground"
-                    />
-                  </div>
-                ) : profile.twitter_url ? (
-                  <a
-                    href={profile.twitter_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between p-3 bg-secondary border border-border/30 rounded-sm hover:border-primary/50 transition-colors group"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <Twitter
-                        className="w-4 h-4 text-muted-foreground group-hover:text-foreground"
-                        strokeWidth={1.5}
-                      />
-                      <span className="text-sm text-muted-foreground group-hover:text-foreground">
-                        Twitter
-                      </span>
-                    </div>
-                    <span
-                      className="text-xs text-muted-foreground"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                    >
-                      →
-                    </span>
-                  </a>
-                ) : null}
-
-                {isEditing &&
-                  !profile.github_url &&
-                  !profile.linkedin_url &&
-                  !profile.twitter_url && (
-                    <p className="text-xs text-muted-foreground italic">
-                      Add social links above
-                    </p>
-                  )}
-                {!isEditing &&
-                  !profile.github_url &&
-                  !profile.linkedin_url &&
-                  !profile.twitter_url && (
-                    <p className="text-xs text-muted-foreground italic p-3">
-                      No social links added yet
-                    </p>
-                  )}
-              </div>
-            </div>
-          </div>
-
-          {/* Right content - Stats and activity */}
-          <div className="md:col-span-2 space-y-6">
-            {/* Stats grid - From DATABASE */}
-            <div className="terminal-glass-strong p-4 rounded-sm border border-border/30">
-              <h3
-                className="text-sm text-foreground mb-4"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
-              >
-                METRICS
-              </h3>
-
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                <div className="terminal-glass p-4 rounded-sm border border-border/20 text-center">
-                  <div
-                    className="text-3xl text-foreground mb-2"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    {stats.totalProjects}
-                  </div>
-                  <div className="text-xs text-muted-foreground">Projects</div>
-                </div>
-                <div className="terminal-glass p-4 rounded-sm border border-border/20 text-center">
-                  <div
-                    className="text-3xl text-foreground mb-2"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    {stats.totalTasks}
-                  </div>
-                  <div className="text-xs text-muted-foreground">Tasks</div>
-                </div>
-                <div className="terminal-glass p-4 rounded-sm border border-border/20 text-center">
-                  <div
-                    className="text-3xl text-foreground mb-2"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    {stats.completedTasks}
-                  </div>
-                  <div className="text-xs text-muted-foreground">Completed</div>
-                </div>
-                <div className="terminal-glass p-4 rounded-sm border border-border/20 text-center">
-                  <div
-                    className="text-3xl text-foreground mb-2"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    {stats.totalFiles}
-                  </div>
-                  <div className="text-xs text-muted-foreground">Files</div>
-                </div>
-                <div className="terminal-glass p-4 rounded-sm border border-border/20 text-center">
-                  <div
-                    className="text-3xl text-foreground mb-2"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    {stats.totalStars}
-                  </div>
-                  <div className="text-xs text-muted-foreground">Stars</div>
-                </div>
-                <div className="terminal-glass p-4 rounded-sm border border-border/20 text-center">
-                  <div
-                    className="text-3xl text-foreground mb-2"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    {stats.activeProjects}
-                  </div>
-                  <div className="text-xs text-muted-foreground">Active</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Skills - From DATABASE */}
-            <div className="terminal-glass-strong p-6 rounded-sm border border-border/30">
-              <h3
-                className="text-lg text-foreground mb-4"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
-              >
-                TECH_STACK
-              </h3>
-              <div className="flex flex-wrap gap-2 mb-4">
-                {skills.length > 0 ? (
-                  skills.map((skill) => (
-                    <span
-                      key={skill}
-                      className="inline-flex items-center gap-2 px-3 py-1 bg-secondary border border-border/30 rounded-sm text-sm text-muted-foreground hover:border-primary/50 hover:text-foreground transition-all"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                    >
-                      {skill}
-                      {isEditing && (
-                        <button
-                          onClick={() => handleRemoveSkill(skill)}
-                          className="ml-1"
-                        >
-                          <X className="w-3 h-3 text-muted-foreground" />
-                        </button>
-                      )}
-                    </span>
-                  ))
+      <form
+        id="profile-form"
+        onSubmit={save}
+        className="grid gap-5 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] lg:items-start xl:gap-6"
+      >
+        {/* ------------------------------------------------------------ */}
+        {/* Identity card                                                 */}
+        {/* ------------------------------------------------------------ */}
+        <motion.section
+          {...enter(0.06)}
+          aria-label="Identity"
+          className="panel overflow-hidden lg:sticky lg:top-6"
+        >
+          <div className="dot-field h-20 border-b border-line" aria-hidden />
+          <div className="-mt-12 px-5 pb-5 sm:px-6 sm:pb-6">
+            <div className="relative h-24 w-24">
+              <div className="grid h-full w-full place-items-center overflow-hidden rounded-[var(--radius-lg)] border border-line-strong bg-surface-2 font-mono text-2xl text-ink shadow-[0_0_0_4px_var(--color-surface)]">
+                {loading ? (
+                  <div className="skeleton h-full w-full" />
+                ) : profile?.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <p className="text-sm text-muted-foreground italic">
-                    No skills added yet. {isEditing ? "Add some below!" : ""}
-                  </p>
+                  <span aria-hidden>{initials(draft.name || profile?.name || "")}</span>
+                )}
+                {uploading && (
+                  <div className="absolute inset-0 grid place-items-center rounded-[var(--radius-lg)] bg-black/55">
+                    <Loader2 className="h-5 w-5 animate-spin text-white" aria-hidden />
+                  </div>
                 )}
               </div>
-
-              {isEditing && (
-                <form
-                  onSubmit={handleAddSkill}
-                  className="flex items-center gap-2"
-                >
+              {!isGuest && (
+                <>
                   <input
-                    type="text"
-                    value={newSkill}
-                    onChange={(e) => setNewSkill(e.target.value)}
-                    placeholder="Add new skill"
-                    className="flex-1 bg-input border border-border/40 rounded-sm px-3 py-2 text-sm text-muted-foreground"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                    ref={fileRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={onAvatar}
+                    className="sr-only"
+                    tabIndex={-1}
+                    aria-hidden
                   />
                   <button
-                    type="submit"
-                    className="flex items-center gap-1 px-3 py-2 bg-primary text-xs text-primary-foreground rounded-sm hover:bg-destructive transition-colors"
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    disabled={uploading || loading}
+                    className="btn btn-secondary btn-icon btn-sm absolute -bottom-2 -right-2 rounded-full"
+                    aria-label="Change profile photo"
                   >
-                    <Plus className="w-3 h-3" />
-                    <span>Add</span>
+                    <Camera className="h-4 w-4" aria-hidden />
                   </button>
-                </form>
+                </>
               )}
             </div>
 
-            {/* Recent activity - From DATABASE */}
-            <div className="terminal-glass-strong p-6 rounded-sm border border-border/30">
-              <div className="flex items-center justify-between mb-4">
-                <h3
-                  className="text-lg text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  RECENT_ACTIVITY
-                </h3>
-                <Activity className="w-5 h-5 text-primary" strokeWidth={1.5} />
-              </div>
-              <div className="space-y-4">
-                {activities.length > 0 ? (
-                  activities.map((activity, i) => (
-                    <div
-                      key={i}
-                      className="flex items-start space-x-4 pb-4 border-b border-border/20 last:border-0 last:pb-0"
-                    >
-                      <div className="w-2 h-2 rounded-full bg-primary mt-2 shrink-0" />
-                      <div className="flex-1">
-                        <p className="text-sm text-foreground mb-1">
-                          {activity.action}
-                        </p>
-                        <div className="flex items-center space-x-2 text-xs">
-                          <span
-                            className="px-2 py-0.5 bg-secondary border border-border/30 rounded-sm text-muted-foreground"
-                            style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                          >
-                            {activity.repo}
-                          </span>
-                          <span
-                            className="text-muted-foreground"
-                            style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                          >
-                            {activity.time}
-                          </span>
-                        </div>
-                      </div>
+            <div className="mt-4 space-y-3">
+              {loading ? (
+                <>
+                  <div className="skeleton h-6 w-40" />
+                  <div className="skeleton h-4 w-28" />
+                </>
+              ) : editing ? (
+                <>
+                  <Field label="Display name" id="pf-name">
+                    <input
+                      id="pf-name"
+                      className="field"
+                      value={draft.name}
+                      onChange={(e) => set("name", e.target.value)}
+                      autoComplete="name"
+                      data-autofocus
+                      required
+                    />
+                  </Field>
+                  <Field label="Handle" id="pf-handle">
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-ink-3">
+                        @
+                      </span>
+                      <input
+                        id="pf-handle"
+                        className="field pl-7"
+                        value={draft.handle.replace(/^@/, "")}
+                        onChange={(e) => set("handle", e.target.value.replace(/\s/g, ""))}
+                        autoComplete="username"
+                        spellCheck={false}
+                      />
                     </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-muted-foreground italic">
-                    No recent activity. Start creating projects, tasks, or
-                    uploading files!
+                  </Field>
+                  <Field label="Role" id="pf-role">
+                    <input
+                      id="pf-role"
+                      className="field"
+                      value={draft.role}
+                      onChange={(e) => set("role", e.target.value)}
+                      placeholder="Full-stack developer"
+                      autoComplete="organization-title"
+                    />
+                  </Field>
+                </>
+              ) : (
+                <div>
+                  <h2 className="text-xl font-semibold tracking-tight text-ink [text-wrap:balance]">
+                    {profile?.name || "Unnamed developer"}
+                  </h2>
+                  <p className="mt-1 font-mono text-sm text-ink-3">
+                    {profile?.handle ? `@${profile.handle.replace(/^@/, "")}` : "no handle yet"}
                   </p>
-                )}
-              </div>
+                  {profile?.role && <p className="mt-3 text-sm text-ink-2">{profile.role}</p>}
+                </div>
+              )}
             </div>
 
-            {/* Terminal-style footer */}
-            <div className="terminal-glass-strong p-4 rounded-sm border border-border/30">
-              <p
-                className="text-xs text-muted-foreground"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
-              >
-                // "The best way to predict the future is to invent it." — Alan
-                Kay
-              </p>
+            <div className="mt-5 space-y-2 border-t border-line pt-5">
+              {editing ? (
+                <>
+                  <Field label="Location" id="pf-location">
+                    <input
+                      id="pf-location"
+                      className="field"
+                      value={draft.location}
+                      onChange={(e) => set("location", e.target.value)}
+                      placeholder="City, country"
+                      autoComplete="address-level2"
+                    />
+                  </Field>
+                  <Field label="Public email" id="pf-email">
+                    <input
+                      id="pf-email"
+                      type="email"
+                      className="field"
+                      value={draft.email}
+                      onChange={(e) => set("email", e.target.value)}
+                      autoComplete="email"
+                      inputMode="email"
+                    />
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <MetaRow icon={MapPin} value={profile?.location} empty="Location not set" />
+                  <MetaRow
+                    icon={Mail}
+                    value={profile?.email}
+                    empty="Email not shown"
+                    href={profile?.email ? `mailto:${profile.email}` : undefined}
+                  />
+                </>
+              )}
+            </div>
+
+            <div className="mt-5 border-t border-line pt-5">
+              <p className="eyebrow mb-3">Links</p>
+              {editing ? (
+                <div className="space-y-3">
+                  {socials.map((s) => (
+                    <Field key={s.key} label={s.label} id={`pf-${s.key}`}>
+                      <div className="relative">
+                        <s.icon
+                          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
+                          aria-hidden
+                        />
+                        <input
+                          id={`pf-${s.key}`}
+                          className="field pl-9"
+                          value={draft[s.key]}
+                          onChange={(e) => set(s.key, e.target.value)}
+                          placeholder={s.placeholder}
+                          inputMode="url"
+                          spellCheck={false}
+                          autoCapitalize="off"
+                        />
+                      </div>
+                    </Field>
+                  ))}
+                </div>
+              ) : (
+                <ul className="space-y-1">
+                  {socials.map((s) => {
+                    const url = profile?.[s.key];
+                    return (
+                      <li key={s.key}>
+                        {url ? (
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="-mx-2 flex min-h-11 items-center gap-3 rounded-[var(--radius-sm)] px-2 text-sm text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+                          >
+                            <s.icon className="h-4 w-4 shrink-0 text-ink-3" aria-hidden />
+                            <span className="truncate">{prettyUrl(url)}</span>
+                          </a>
+                        ) : (
+                          <div className="flex min-h-11 items-center gap-3 text-sm text-ink-3">
+                            <s.icon className="h-4 w-4 shrink-0" aria-hidden />
+                            <span>{s.label} not linked</span>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           </div>
+        </motion.section>
+
+        {/* ------------------------------------------------------------ */}
+        {/* Right column                                                  */}
+        {/* ------------------------------------------------------------ */}
+        <div className="min-w-0 space-y-5 xl:space-y-6">
+          <motion.div {...enter(0.1)} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <StatTile
+              label="Projects"
+              icon={FolderKanban}
+              value={stats?.totalProjects ?? 0}
+              hint={stats ? `${stats.activeProjects} live` : undefined}
+              loading={statsQuery.isLoading}
+            />
+            <StatTile
+              label="Tasks done"
+              icon={CheckSquare}
+              value={stats?.completedTasks ?? 0}
+              hint={stats ? `of ${stats.totalTasks}` : undefined}
+              loading={statsQuery.isLoading}
+            />
+            <StatTile
+              label="Completion"
+              icon={Activity}
+              value={`${completion}%`}
+              accent
+              loading={statsQuery.isLoading}
+            />
+            <StatTile
+              label="Files"
+              icon={HardDrive}
+              value={stats?.totalFiles ?? 0}
+              loading={statsQuery.isLoading}
+            />
+          </motion.div>
+
+          <motion.section {...enter(0.14)} className="panel p-5 sm:p-6" aria-labelledby="pf-about">
+            <h2 id="pf-about" className="eyebrow mb-3">
+              About
+            </h2>
+            {loading ? (
+              <div className="space-y-2">
+                <div className="skeleton h-4 w-full" />
+                <div className="skeleton h-4 w-4/5" />
+              </div>
+            ) : editing ? (
+              <>
+                <label htmlFor="pf-bio" className="sr-only">
+                  Bio
+                </label>
+                <textarea
+                  id="pf-bio"
+                  className="field min-h-[120px]"
+                  value={draft.bio}
+                  onChange={(e) => set("bio", e.target.value.slice(0, 280))}
+                  placeholder="What you build, what you're learning, what you'd like to be asked about."
+                />
+                <p className="mt-1.5 text-right font-mono text-xs text-ink-3">{draft.bio.length}/280</p>
+              </>
+            ) : profile?.bio ? (
+              <p className="max-w-[68ch] text-[15px] leading-relaxed text-ink-2 [text-wrap:pretty]">
+                {profile.bio}
+              </p>
+            ) : (
+              <p className="text-sm text-ink-3">
+                No bio yet.{" "}
+                <button type="button" className="text-signal underline-offset-4 hover:underline" onClick={() => setEditing(true)}>
+                  Write one
+                </button>
+              </p>
+            )}
+          </motion.section>
+
+          <motion.section {...enter(0.18)} className="panel p-5 sm:p-6" aria-labelledby="pf-skills">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 id="pf-skills" className="eyebrow">
+                Stack
+              </h2>
+              <span className="font-mono text-xs text-ink-3">{draft.skills.length}</span>
+            </div>
+            {loading ? (
+              <div className="flex flex-wrap gap-2">
+                {[64, 88, 52, 72].map((w) => (
+                  <div key={w} className="skeleton h-7" style={{ width: w }} />
+                ))}
+              </div>
+            ) : (
+              <>
+                {draft.skills.length > 0 ? (
+                  <ul className="flex flex-wrap gap-2">
+                    {draft.skills.map((skill) => (
+                      <li key={skill} className="chip gap-1.5 pr-1.5">
+                        <span>{skill}</span>
+                        {editing && (
+                          <button
+                            type="button"
+                            onClick={() => set("skills", draft.skills.filter((s) => s !== skill))}
+                            className="-my-1 grid h-6 w-6 place-items-center rounded-full text-ink-3 hover:bg-surface-3 hover:text-ink"
+                            aria-label={`Remove ${skill}`}
+                          >
+                            <X className="h-3 w-3" aria-hidden />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  !editing && <p className="text-sm text-ink-3">Add the languages and tools you work with.</p>
+                )}
+                {editing && (
+                  <div className="mt-3 flex gap-2">
+                    <label htmlFor="pf-skill" className="sr-only">
+                      Add a skill
+                    </label>
+                    <input
+                      id="pf-skill"
+                      className="field"
+                      value={newSkill}
+                      onChange={(e) => setNewSkill(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === ",") {
+                          e.preventDefault();
+                          addSkill();
+                        }
+                      }}
+                      placeholder="TypeScript, Postgres, Three.js…"
+                    />
+                    <button type="button" className="btn btn-secondary shrink-0" onClick={addSkill}>
+                      <Plus className="h-4 w-4" aria-hidden />
+                      Add
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </motion.section>
+
+          <motion.section {...enter(0.22)} className="panel p-5 sm:p-6" aria-labelledby="pf-activity">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h2 id="pf-activity" className="eyebrow">
+                Recent activity
+              </h2>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate("dashboard")}>
+                Dashboard
+              </button>
+            </div>
+            {activityQuery.isLoading ? (
+              <div className="space-y-3 pt-2">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="skeleton h-10 w-full" />
+                ))}
+              </div>
+            ) : activityQuery.data && activityQuery.data.length > 0 ? (
+              <ol className="divide-y divide-line">
+                {activityQuery.data.map((a, i) => (
+                  <li key={i} className="flex items-center gap-3 py-3">
+                    <span className="status-dot shrink-0" aria-hidden />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm text-ink">
+                        {a.action} <span className="text-ink-2">· {a.repo}</span>
+                      </p>
+                    </div>
+                    <time className="shrink-0 font-mono text-xs text-ink-3">{a.time}</time>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="py-3 text-sm text-ink-3">
+                Nothing logged yet. Create a project or finish a task and it shows up here.
+              </p>
+            )}
+          </motion.section>
         </div>
-      </div>
+      </form>
     </div>
   );
-};
+}
 
-export default ProfileScreen;
+function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={id} className="field-label">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function MetaRow({
+  icon: Icon,
+  value,
+  empty,
+  href,
+}: {
+  icon: typeof MapPin;
+  value: string | null | undefined;
+  empty: string;
+  href?: string;
+}) {
+  const content = (
+    <>
+      <Icon className="h-4 w-4 shrink-0 text-ink-3" aria-hidden />
+      <span className={`truncate ${value ? "text-ink-2" : "text-ink-3"}`}>{value || empty}</span>
+    </>
+  );
+  return href ? (
+    <a
+      href={href}
+      className="-mx-2 flex min-h-11 items-center gap-3 rounded-[var(--radius-sm)] px-2 text-sm transition-colors hover:bg-surface-2"
+    >
+      {content}
+    </a>
+  ) : (
+    <div className="flex min-h-11 items-center gap-3 text-sm">{content}</div>
+  );
+}

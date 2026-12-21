@@ -1,202 +1,183 @@
 "use client";
-import { useEffect, useRef, useState, useMemo } from "react";
 
-interface Particle {
+/**
+ * PARTICLE FIELD — the signal-red constellation behind the public screens.
+ *
+ * Kept cheap on purpose:
+ *  - particle count scales with screen area (capped), so a phone draws ~35
+ *    and a 4K monitor ~110, instead of a fixed 300 (45k pair checks/frame)
+ *  - one batched path for all links per frame, drawn at device pixel ratio
+ *  - stops when the tab is hidden; a single still frame under reduced motion
+ *  - pointer attraction only on devices that can hover
+ */
+
+import { useEffect, useRef } from "react";
+
+interface ParticleFieldProps {
+  /** Rough density multiplier (1 = default). Old callers passed a count. */
+  density?: number;
+  interactive?: boolean;
+  connectionDistance?: number;
+  className?: string;
+}
+
+interface P {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  size: number;
-  opacity: number;
-  color: string;
+  r: number;
 }
 
-interface ParticleFieldDrops {
-  density?: number;
-  color?: string;
-  interactive?: boolean;
-  connectionDistance?: number;
-}
-const ParticleField = ({
-  density = 50,
-  color = "#DC2626",
+export default function ParticleField({
+  density = 1,
   interactive = true,
-  connectionDistance = 150,
-}: ParticleFieldDrops) => {
+  connectionDistance = 140,
+  className = "",
+}: ParticleFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const particlesRef = useRef<Particle[]>([]);
-  const mouseRef = useRef({ x: 0, y: 0 });
-  const animationFrameRef = useRef<number | undefined>(undefined);
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-  const [dynamicColor, setDynamicColor] = useState(color);
-
-  useEffect(() => {
-    // Function to get CSS variable value
-    const getThemeColor = () => {
-      if (typeof window === "undefined") return color;
-      const docStyle = getComputedStyle(document.documentElement);
-      const primaryVar = docStyle.getPropertyValue("--primary").trim();
-      return primaryVar || color;
-    };
-
-    setDynamicColor(getThemeColor());
-
-    // Optional: Observe theme changes if you have a class change on html/body
-    const observer = new MutationObserver(() => {
-      setDynamicColor(getThemeColor());
-    });
-
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "class", "style"],
-    });
-
-    return () => observer.disconnect();
-  }, [color]);
-
-  useEffect(() => {
-    const updateDimensions = () => {
-      setDimensions({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    };
-    updateDimensions();
-    window.addEventListener("resize", updateDimensions);
-    return () => window.removeEventListener("resize", updateDimensions);
-  }, []);
-
-  // Memoize particle initialization to avoid recreating on every render
-  const initialParticles = useMemo(() => {
-    if (dimensions.width === 0 || dimensions.height === 0) return [];
-
-    return Array.from({ length: density }, () => ({
-      x: Math.random() * dimensions.width,
-      y: Math.random() * dimensions.height,
-      vx: (Math.random() - 0.5) * 0.5,
-      vy: (Math.random() - 0.5) * 0.5,
-      size: Math.random() * 2 + 1,
-      opacity: Math.random() * 0.5 + 0.3,
-      color: dynamicColor,
-    }));
-  }, [dimensions.width, dimensions.height, density, dynamicColor]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
 
-    const ctx = canvas.getContext("2d", { alpha: true });
-    if (!ctx) return;
+    // Legacy callers passed absolute counts (40…300); treat >5 as "default"
+    const mult = density > 5 ? 1 : density;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const canHover = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const mouse = { x: -9999, y: -9999 };
+    let w = 0;
+    let h = 0;
+    let parts: P[] = [];
+    let raf = 0;
+    let color = "#ff3b30";
 
-    canvas.width = dimensions.width;
-    canvas.height = dimensions.height;
-
-    // Initialize particles from memoized value
-    particlesRef.current = initialParticles;
-
-    // mouse move handler
-    const handleMouseMove = (e: MouseEvent) => {
-      mouseRef.current = { x: e.clientX, y: e.clientY };
+    const readColor = () => {
+      const v = getComputedStyle(document.documentElement).getPropertyValue("--signal").trim();
+      color = v || color;
     };
 
-    if (interactive) {
-      window.addEventListener("mousemove", handleMouseMove);
-    }
+    const resize = () => {
+      const rect = canvas.parentElement?.getBoundingClientRect();
+      w = rect?.width || window.innerWidth;
+      h = rect?.height || window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.round(Math.min(110, Math.max(28, (w * h) / 16000)) * mult);
+      parts = Array.from({ length: count }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: (Math.random() - 0.5) * 0.35,
+        r: Math.random() * 1.4 + 0.6,
+      }));
+      if (reduced) draw();
+    };
 
-    // animation loop with optimizations
-    const animate = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      const maxD2 = connectionDistance * connectionDistance;
 
-      const particles = particlesRef.current;
-      const particleCount = particles.length;
-
-      // Update and draw particles
-      for (let i = 0; i < particleCount; i++) {
-        const particle = particles[i];
-
-        // update pos
-        particle.x += particle.vx;
-        particle.y += particle.vy;
-
-        // bounce off edges
-        if (particle.x < 0 || particle.x > canvas.width) particle.vx *= -1;
-        if (particle.y < 0 || particle.y > canvas.height) particle.vy *= -1;
-
-        // Interactive: Attract to mouse
-        if (interactive) {
-          const dx = mouseRef.current.x - particle.x;
-          const dy = mouseRef.current.y - particle.y;
-          const distanceSquared = dx * dx + dy * dy;
-          const interactionDistance = 200;
-          const interactionDistanceSquared =
-            interactionDistance * interactionDistance;
-
-          if (distanceSquared < interactionDistanceSquared) {
-            const distance = Math.sqrt(distanceSquared);
-            const force =
-              (interactionDistance - distance) / interactionDistance;
-            particle.vx += (dx / distance) * force * 0.02;
-            particle.vy += (dy / distance) * force * 0.02;
+      // Links: bucket by alpha into 4 batches → 4 strokes instead of hundreds
+      const buckets: number[][] = [[], [], [], []];
+      for (let i = 0; i < parts.length; i++) {
+        const a = parts[i];
+        for (let j = i + 1; j < parts.length; j++) {
+          const b = parts[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < maxD2) {
+            const k = Math.min(3, Math.floor((d2 / maxD2) * 4));
+            buckets[k].push(a.x, a.y, b.x, b.y);
           }
         }
-
-        // friction
-        particle.vx *= 0.99;
-        particle.vy *= 0.99;
-
-        // Draw particle
-        ctx.beginPath();
-        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
-        ctx.fillStyle = particle.color;
-        ctx.globalAlpha = particle.opacity;
-        ctx.fill();
-
-        // Draw connections - optimized with early exit
-        const connectionDistanceSquared =
-          connectionDistance * connectionDistance;
-        for (let j = i + 1; j < particleCount; j++) {
-          const other = particles[j];
-          const dx = particle.x - other.x;
-          const dy = particle.y - other.y;
-          const distanceSquared = dx * dx + dy * dy;
-
-          // Early exit if too far
-          if (distanceSquared > connectionDistanceSquared) continue;
-
-          const distance = Math.sqrt(distanceSquared);
-          ctx.beginPath();
-          ctx.moveTo(particle.x, particle.y);
-          ctx.lineTo(other.x, other.y);
-          ctx.strokeStyle = particle.color;
-          ctx.globalAlpha = (1 - distance / connectionDistance) * 0.15;
-          ctx.lineWidth = 0.8;
-          ctx.stroke();
-        }
       }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 0.7;
+      buckets.forEach((seg, k) => {
+        if (!seg.length) return;
+        ctx.globalAlpha = 0.16 - k * 0.035;
+        ctx.beginPath();
+        for (let s = 0; s < seg.length; s += 4) {
+          ctx.moveTo(seg[s], seg[s + 1]);
+          ctx.lineTo(seg[s + 2], seg[s + 3]);
+        }
+        ctx.stroke();
+      });
 
+      // Dots in one path
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (const p of parts) {
+        ctx.moveTo(p.x + p.r, p.y);
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      }
+      ctx.fill();
       ctx.globalAlpha = 1;
-      animationFrameRef.current = requestAnimationFrame(animate);
     };
 
-    animate();
+    const step = () => {
+      for (const p of parts) {
+        if (interactive && canHover) {
+          const dx = mouse.x - p.x;
+          const dy = mouse.y - p.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < 40000 && d2 > 1) {
+            const d = Math.sqrt(d2);
+            const f = ((200 - d) / 200) * 0.015;
+            p.vx += (dx / d) * f;
+            p.vy += (dy / d) * f;
+          }
+        }
+        p.vx *= 0.99;
+        p.vy *= 0.99;
+        // Keep a little drift so the field never freezes
+        if (Math.abs(p.vx) < 0.05) p.vx += (Math.random() - 0.5) * 0.02;
+        if (Math.abs(p.vy) < 0.05) p.vy += (Math.random() - 0.5) * 0.02;
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0 || p.x > w) p.vx *= -1;
+        if (p.y < 0 || p.y > h) p.vy *= -1;
+      }
+      draw();
+      raf = requestAnimationFrame(step);
+    };
+
+    const onMove = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - r.left;
+      mouse.y = e.clientY - r.top;
+    };
+    const onVis = () => {
+      cancelAnimationFrame(raf);
+      if (document.visibilityState === "visible" && !reduced) raf = requestAnimationFrame(step);
+    };
+
+    readColor();
+    resize();
+    const ro = new ResizeObserver(resize);
+    if (canvas.parentElement) ro.observe(canvas.parentElement);
+    const mo = new MutationObserver(readColor);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    if (interactive && canHover) window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("visibilitychange", onVis);
+    if (!reduced) raf = requestAnimationFrame(step);
 
     return () => {
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
-      if (interactive) {
-        window.removeEventListener("mousemove", handleMouseMove);
-      }
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("visibilitychange", onVis);
     };
-  }, [dimensions, initialParticles, interactive, connectionDistance]);
+  }, [density, interactive, connectionDistance]);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      className="absolute inset-0 pointer-events-none opacity-60"
-      style={{ willChange: "transform" }}
-    />
-  );
-};
-
-export default ParticleField;
+  return <canvas ref={canvasRef} aria-hidden className={`pointer-events-none absolute inset-0 ${className}`} />;
+}

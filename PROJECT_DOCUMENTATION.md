@@ -14,6 +14,70 @@
 10. [Key Features](#key-features)
 11. [Development Setup](#development-setup)
 
+> **Read first:** the [December 2026 polish pass](#december-2026-polish-pass) section below
+> supersedes older notes in this file about routing, styling and the 3D scene.
+
+---
+
+## December 2026 polish pass
+
+What changed, and where to look.
+
+**Routing.** Every signed-in screen lives in the `app/(workspace)` route group, which shares one
+layout (`DashboardShell`) so the sidebar never remounts. `template.tsx` gives each page a short
+enter transition. `/automation` is now `/agents` (permanent redirect in `next.config.ts`).
+Route protection is in `proxy.ts` (Next 16's name for middleware); anonymous guest sessions may
+still open `/signup`.
+
+**Design system.** `app/globals.css` holds every token: warm-neutral oklch surfaces
+(`surface`, `surface-2`, `line`, `ink`, `ink-2`, `ink-3`), one accent `signal`, radius scale,
+easing tokens and component classes (`.btn`, `.field`, `.panel`, `.chip`, `.segmented`,
+`.eyebrow`, `.title`, `.page`). Fonts are IBM Plex Sans/Mono through `next/font`; use the
+`font-mono` class or `var(--font-mono)`, never the literal family name. The font variables are
+set on `<html>` (not `<body>`), because the theme tokens that read them are declared on `:root`.
+Page titles are terminal names (`PROJECT_REPOSITORY`, `TASK_MANAGER`) set with `PageHeader`,
+which plays a one-time decrypt on first visit per session (`DecryptText`). Grid children get
+`min-width: 0` globally so long names truncate instead of widening the page.
+
+**Shared UI kit.** `app/components/ui/kit.tsx`: `PageHeader`, `StatTile`, `EmptyState`,
+`Dialog` (centred modal, draggable bottom sheet on phones, focus trap), `Menu`,
+`ConfirmDialog`, `relativeTime`. Use these instead of one-off modals or `window.confirm`.
+
+**Shell.** The original floating "neural link" rail from `md` up: an 80px icon rail that expands
+to 248px over the page on hover or keyboard focus, with the original nav order (Dashboard, Files,
+Co-Pilot, Projects, Tasks, Automation, Profile, Design System). Phones get a top bar and a bottom
+tab bar with a "More" sheet. Safe-area insets, 44px touch targets and `dvh` units throughout.
+
+**Agent swarm build.** `app/components/effects/AgentSwarm.tsx`: on the first dashboard visit of a
+session, ~1,200 agents pour out of the logo and spring onto the outlines of every element marked
+`data-swarm`, then the real page fades in under them. It runs once per session, is skipped under
+reduced motion, and any key, tap or resize finishes it at once.
+
+**Agents (agentic workflow).** `lib/agent/workflows.ts` defines deterministic agents (Triage my
+board, Plan my week, Audit my projects, Storage report). Each runs read steps against `lib/api`,
+reports findings and proposes changes; nothing is written until the user approves on the Agents
+screen. Runs persist in `lib/agent/store.ts` (zustand + localStorage). The ⌘K / Ctrl+K / `/`
+command bar (`app/components/agent/CommandBar.tsx`) parses intents such as
+`new task Fix login !high #auth due fri`, `run triage`, `go files` and `theme light`.
+
+**Guest mode.** "Explore as guest" (`lib/guest.ts`) signs in with Supabase anonymous auth and
+seeds three projects and ten tasks. Requires **Authentication › Sign In / Providers › Allow
+anonymous sign-ins** in the Supabase dashboard.
+
+**3D scene.** `MotherboardScene.tsx` keeps the original look in full: reflective floor, shadows,
+a light on every data packet, bloom, chromatic aberration, vignette, sparkles and the original
+module layout. Optimizations never change the picture: it stops rendering off-screen and on hidden
+tabs, renders on demand under reduced motion or when paused, allocates nothing per frame, seeds the
+board parts so they never reshuffle, and lets `PerformanceMonitor` change only the pixel ratio.
+Hovering a module heats its wire red, speeds its packet and moves a light over it. On narrow
+screens the camera pulls back to fit the modules and the fog moves back with it, and phones get a
+non-orbiting view that never traps page scroll.
+
+**Data.** Screens share react-query keys (`["tasks", uid]`, `["projects", uid]`,
+`["files", uid, folderId]`, `["storage-quota", uid]`, `["profile", uid]`) so every screen agrees.
+
+**Secrets.** `.env.local` is no longer tracked; copy `.env.example` and fill in your own values.
+
 ---
 
 ## Project Overview

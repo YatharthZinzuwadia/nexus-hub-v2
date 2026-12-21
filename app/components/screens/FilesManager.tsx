@@ -1,987 +1,826 @@
 "use client";
 
-import { motion, AnimatePresence } from "motion/react";
+/**
+ * FILES — a plain file browser over Supabase Storage. Folders nest, files can
+ * be dropped anywhere on the page, and every action lives in one row menu
+ * that is always visible on touch screens and appears on hover with a mouse.
+ */
+
+import { useCallback, useMemo, useRef, useState, type DragEvent } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft,
+  ChevronRight,
   Download,
-  Grid,
-  List,
-  Search,
-  Upload,
   File as FileIcon,
-  FileText,
-  FileImage,
-  FileVideo,
+  FileArchive,
   FileAudio,
   FileCode,
+  FileImage,
+  FileText,
+  FileVideo,
   Folder,
-  MoreVertical,
-  Trash2,
-  Edit,
-  Share2,
-  Eye,
-  HardDrive,
-  ChevronRight,
+  FolderInput,
   FolderPlus,
-  ArrowUpRight,
-  X,
+  HardDrive,
   Info,
-  Clock,
-  Plus,
+  LayoutGrid,
+  Link2,
+  List,
   Loader2,
-  AlertCircle,
-  Move,
+  MoreHorizontal,
+  PenLine,
+  Search,
+  Trash2,
+  Upload,
 } from "lucide-react";
-import { useState, useMemo, useRef, useEffect } from "react";
-import { CarbonFiber } from "../effects/CarbonFiber";
-import ParticleField from "../effects/ParticleField";
+import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store/auth-store";
+import { createClient } from "@/lib/supabase/client";
 import {
-  getFiles,
-  uploadFile,
   createFolder,
   deleteFile,
   getDownloadUrl,
-  updateFile,
+  getFiles,
   getStorageQuota,
+  updateFile,
+  uploadFile,
 } from "@/lib/api/files";
 import type { File as DBFile } from "@/lib/types/database";
-import { toast } from "sonner";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ConfirmDialog, Dialog, EmptyState, Menu, PageHeader, relativeTime } from "../ui/kit";
 
 interface FilesManagerProps {
   onNavigate: (screen: string) => void;
 }
 
-type ModalType = "upload" | "new_folder" | "details" | "delete" | "move" | null;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-// --- HELPERS ---
-const formatSize = (bytes: number) => {
-  if (bytes === 0) return "0 Bytes";
-  const k = 1024;
-  const sizes = ["Bytes", "KB", "MB", "GB", "TB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-};
+type SortKey = "name" | "updated" | "size";
+type Pending =
+  | { kind: "new-folder" }
+  | { kind: "rename"; file: DBFile }
+  | { kind: "move"; file: DBFile }
+  | { kind: "details"; file: DBFile }
+  | { kind: "delete"; file: DBFile }
+  | null;
 
-const formatDate = (dateStr: string) => {
-  const date = new Date(dateStr);
-  const now = new Date();
-  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+/* -------------------------------------------------------------------------- */
+/* Helpers                                                                    */
+/* -------------------------------------------------------------------------- */
 
-  if (diffInSeconds < 60) return "Just now";
-  if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)} mins ago`;
-  if (diffInSeconds < 86400)
-    return `${Math.floor(diffInSeconds / 3600)} hours ago`;
-  if (diffInSeconds < 604800)
-    return `${Math.floor(diffInSeconds / 86400)} days ago`;
+export function formatBytes(bytes: number) {
+  if (!bytes) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  const n = bytes / 1024 ** i;
+  return `${n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
+}
 
-  return date.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: date.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-  });
-};
+/** Icon + tint per kind, so a folder of mixed files scans at a glance. */
+function kindOf(file: DBFile): { icon: typeof FileIcon; label: string; tint: string } {
+  if (file.type === "folder") return { icon: Folder, label: "Folder", tint: "text-signal" };
+  const mime = file.mime_type ?? "";
+  const ext = (file.extension ?? file.name.split(".").pop() ?? "").toLowerCase();
+  if (mime.startsWith("image/")) return { icon: FileImage, label: "Image", tint: "text-[var(--info)]" };
+  if (mime.startsWith("video/")) return { icon: FileVideo, label: "Video", tint: "text-[var(--warning)]" };
+  if (mime.startsWith("audio/")) return { icon: FileAudio, label: "Audio", tint: "text-[var(--warning)]" };
+  if (/zip|tar|gzip|rar|7z/.test(mime) || ["zip", "tar", "gz", "rar", "7z"].includes(ext))
+    return { icon: FileArchive, label: "Archive", tint: "text-ink-2" };
+  if (
+    /javascript|typescript|json|xml|x-sh|x-python/.test(mime) ||
+    ["ts", "tsx", "js", "jsx", "json", "py", "rs", "go", "sh", "css", "html", "sql", "md", "yml", "yaml"].includes(ext)
+  )
+    return { icon: FileCode, label: "Code", tint: "text-[var(--success)]" };
+  if (/pdf|word|document|text|rtf/.test(mime) || ["pdf", "doc", "docx", "txt"].includes(ext))
+    return { icon: FileText, label: "Document", tint: "text-ink-2" };
+  return { icon: FileIcon, label: ext ? ext.toUpperCase() : "File", tint: "text-ink-2" };
+}
 
-const FilesManager = ({ onNavigate }: FilesManagerProps) => {
+/* -------------------------------------------------------------------------- */
+/* Screen                                                                     */
+/* -------------------------------------------------------------------------- */
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the route passes onNavigate to every screen
+export default function FilesManager(_props: FilesManagerProps) {
   const { user } = useAuthStore();
+  const uid = user?.id;
   const queryClient = useQueryClient();
 
-  // --- STATE ---
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-  const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeModal, setActiveModal] = useState<ModalType>(null);
-  const [newFolderName, setNewFolderName] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const MAX_FILE_SIZE = 5 * 1024 * 1024;
+  const [folderId, setFolderId] = useState<string | null>(null);
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [query, setQuery] = useState("");
+  const [sort] = useState<SortKey>("name");
+  const [pending, setPending] = useState<Pending>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [uploads, setUploads] = useState<{ name: string; done: boolean }[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const dragDepth = useRef(0);
 
-  // --- QUERIES ---
-  const { data: files = [], isLoading: isFilesLoading } = useQuery({
-    queryKey: ["files", user?.id, currentFolderId],
-    queryFn: () =>
-      user ? getFiles(user.id, currentFolderId) : Promise.resolve([]),
-    enabled: !!user,
+  /* ---------------------------------------------------------------- data */
+
+  const filesQuery = useQuery({
+    queryKey: ["files", uid, folderId],
+    queryFn: () => getFiles(uid!, folderId),
+    enabled: !!uid,
   });
 
-  // This query fetches the storage data whenever the user ID is available
-  const { data: storage } = useQuery({
-    queryKey: ["storage-quota", user?.id],
-    queryFn: () => (user ? getStorageQuota(user.id) : null),
-    enabled: !!user,
+  const quotaQuery = useQuery({
+    queryKey: ["storage-quota", uid],
+    queryFn: () => getStorageQuota(uid!),
+    enabled: !!uid,
   });
 
-  const { data: currentFolder } = useQuery({
-    queryKey: ["folder", currentFolderId],
+  // Every folder the user owns: drives the breadcrumb trail and the move dialog.
+  const foldersQuery = useQuery({
+    queryKey: ["all-folders", uid],
     queryFn: async () => {
-      if (!currentFolderId) return null;
-      const { data } = await (await import("@/lib/supabase/client"))
-        .createClient()
+      const { data } = await createClient()
         .from("files")
         .select("*")
-        .eq("id", currentFolderId)
-        .single();
-      return data as DBFile;
+        .eq("user_id", uid!)
+        .eq("type", "folder")
+        .order("name");
+      return (data ?? []) as DBFile[];
     },
-    enabled: !!currentFolderId,
+    enabled: !!uid,
   });
 
-  // Fetch all potential destination folders for moving
-  const { data: allFolders = [] } = useQuery({
-    queryKey: ["all-folders", user?.id],
-    queryFn: async () => {
-      if (!user) return [];
-      const { data } = await (await import("@/lib/supabase/client"))
-        .createClient()
-        .from("files")
-        .select("*")
-        .eq("user_id", user.id)
-        .eq("type", "folder");
-      return (data || []) as DBFile[];
-    },
-    enabled: activeModal === "move",
-  });
+  const folderById = useMemo(() => {
+    const map = new Map<string, DBFile>();
+    foldersQuery.data?.forEach((f) => map.set(f.id, f));
+    return map;
+  }, [foldersQuery.data]);
 
-  const breadcrumbs = useMemo(() => {
-    const list: { id: string | null; name: string }[] = [
-      { id: null, name: "Home" },
-    ];
-    if (currentFolder) {
-      list.push({ id: currentFolder.id, name: currentFolder.name });
+  const trail = useMemo(() => {
+    const list: { id: string | null; name: string }[] = [];
+    let cursor = folderId ? folderById.get(folderId) : undefined;
+    let guard = 0;
+    while (cursor && guard++ < 32) {
+      list.unshift({ id: cursor.id, name: cursor.name });
+      cursor = cursor.parent_folder_id ? folderById.get(cursor.parent_folder_id) : undefined;
     }
-    return list;
-  }, [currentFolder]);
+    return [{ id: null, name: "All files" }, ...list];
+  }, [folderId, folderById]);
 
-  // --- MUTATIONS ---
-  const createFolderMutation = useMutation({
-    mutationFn: (name: string) =>
-      user
-        ? createFolder(user.id, name, currentFolderId)
-        : Promise.reject("No user"),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["files"] });
-      toast.success("Folder created");
-      setActiveModal(null);
-      setNewFolderName("");
-    },
-    onError: (error: any) => toast.error(error.message),
-  });
+  const invalidate = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ["files", uid] });
+    queryClient.invalidateQueries({ queryKey: ["all-folders", uid] });
+    queryClient.invalidateQueries({ queryKey: ["storage-quota", uid] });
+    queryClient.invalidateQueries({ queryKey: ["profile-stats", uid] });
+  }, [queryClient, uid]);
 
-  const uploadFileMutation = useMutation({
-    mutationFn: (file: File) =>
-      user
-        ? uploadFile(user.id, file, currentFolderId)
-        : Promise.reject("No user"),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["files"] });
-      queryClient.invalidateQueries({ queryKey: ["storage-quota"] });
-      toast.success("File uploaded");
-      setActiveModal(null);
-    },
-    onError: (error: any) => toast.error(error.message),
-  });
-
-  const deleteFileMutation = useMutation({
-    mutationFn: (file: DBFile) => deleteFile(file),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["files"] });
-      queryClient.invalidateQueries({ queryKey: ["storage-quota"] });
-      toast.success("Deleted successfully");
-      setActiveModal(null);
-      setSelectedFileId(null);
-    },
-    onError: (error: any) => toast.error(error.message),
-  });
-
-  const moveFileMutation = useMutation({
-    mutationFn: ({
-      fileId,
-      targetFolderId,
-    }: {
-      fileId: string;
-      targetFolderId: string | null;
-    }) => updateFile(fileId, { parent_folder_id: targetFolderId }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["files"] });
-      toast.success("Item moved");
-      setActiveModal(null);
-    },
-    onError: (error: any) => toast.error(error.message),
-  });
-
-  // --- DERIVED STATE ---
-  const visibleFiles = useMemo(() => {
-    if (!searchQuery.trim()) return files;
-    return files.filter((f) =>
-      f.name.toLowerCase().includes(searchQuery.toLowerCase()),
+  const items = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = (filesQuery.data ?? []).filter((f) => !q || f.name.toLowerCase().includes(q));
+    const cmp: Record<SortKey, (a: DBFile, b: DBFile) => number> = {
+      name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }),
+      updated: (a, b) => +new Date(b.updated_at) - +new Date(a.updated_at),
+      size: (a, b) => (b.size_bytes ?? 0) - (a.size_bytes ?? 0),
+    };
+    // Folders always first, then the chosen order.
+    return [...list].sort((a, b) =>
+      a.type !== b.type ? (a.type === "folder" ? -1 : 1) : cmp[sort](a, b),
     );
-  }, [files, searchQuery]);
+  }, [filesQuery.data, query, sort]);
 
-  const selectedFile = useMemo(
-    () => files.find((f) => f.id === selectedFileId),
-    [selectedFileId, files],
+  /* ------------------------------------------------------------ actions */
+
+  const createFolderM = useMutation({
+    mutationFn: (name: string) => createFolder(uid!, name, folderId),
+    onSuccess: (folder) => {
+      invalidate();
+      setPending(null);
+      toast.success(`Created “${folder.name}”`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const renameM = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => updateFile(id, { name }),
+    onSuccess: () => {
+      invalidate();
+      setPending(null);
+      toast.success("Renamed");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const moveM = useMutation({
+    mutationFn: ({ id, to }: { id: string; to: string | null }) => updateFile(id, { parent_folder_id: to }),
+    onSuccess: (_d, vars) => {
+      invalidate();
+      setPending(null);
+      const dest = vars.to ? folderById.get(vars.to)?.name : "All files";
+      toast.success(`Moved to ${dest ?? "folder"}`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const deleteM = useMutation({
+    mutationFn: (file: DBFile) => deleteFile(file),
+    onSuccess: (_d, file) => {
+      invalidate();
+      setPending(null);
+      toast.success(`Deleted “${file.name}”`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const upload = useCallback(
+    async (list: FileList | File[]) => {
+      if (!uid) return;
+      const files = Array.from(list);
+      const tooBig = files.filter((f) => f.size > MAX_FILE_SIZE);
+      const ok = files.filter((f) => f.size <= MAX_FILE_SIZE);
+      if (tooBig.length) {
+        toast.error(
+          tooBig.length === 1
+            ? `${tooBig[0].name} is over 5 MB`
+            : `${tooBig.length} files are over the 5 MB limit`,
+        );
+      }
+      if (!ok.length) return;
+      setUploads(ok.map((f) => ({ name: f.name, done: false })));
+      let failed = 0;
+      for (let i = 0; i < ok.length; i++) {
+        try {
+          await uploadFile(uid, ok[i], folderId);
+        } catch (e) {
+          failed++;
+          toast.error(e instanceof Error ? e.message : `Couldn't upload ${ok[i].name}`);
+        }
+        setUploads((u) => u.map((x, j) => (j === i ? { ...x, done: true } : x)));
+      }
+      invalidate();
+      const done = ok.length - failed;
+      if (done) toast.success(done === 1 ? `Uploaded ${ok[0].name}` : `Uploaded ${done} files`);
+      window.setTimeout(() => setUploads([]), 600);
+    },
+    [uid, folderId, invalidate],
   );
 
-  // --- HANDLERS ---
-  const handleFolderOpen = (id: string) => {
-    setCurrentFolderId(id);
-    setSelectedFileId(null);
-    setSearchQuery("");
-  };
-
-  const handleGoBack = () => {
-    if (currentFolderId) {
-      setCurrentFolderId(currentFolder?.parent_folder_id || null);
-    } else {
-      onNavigate("dashboard");
-    }
-  };
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > MAX_FILE_SIZE) {
-        toast.error(
-          `File size too large. Max file size is ${MAX_FILE_SIZE / 1024 / 1024}MB`,
-        );
-        return;
-      }
-      uploadFileMutation.mutate(file);
-    }
-  };
-
-  const handleShare = async (file: DBFile) => {
+  const copyLink = async (file: DBFile) => {
     try {
       const url = await getDownloadUrl(file);
       await navigator.clipboard.writeText(url);
-      toast.success("Sharing link copied to clipboard!");
-    } catch (err: any) {
-      toast.error("Failed to generate sharing link");
+      toast.success("Link copied", { description: "Anyone with the link can download it for a limited time." });
+    } catch {
+      toast.error("Couldn't create a link");
     }
   };
 
-  const handleDownload = async (file: DBFile) => {
+  const download = async (file: DBFile) => {
     try {
       const url = await getDownloadUrl(file);
-      window.open(url, "_blank");
-      toast.success("Download started");
-    } catch (err: any) {
-      toast.error(err.message);
+      window.open(url, "_blank", "noopener");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Download failed");
     }
   };
 
-  const getFileIcon = (type: string, mime: string | null) => {
-    if (type === "folder") return Folder;
-    if (!mime) return FileIcon;
-    if (mime.startsWith("image/")) return FileImage;
-    if (mime.startsWith("video/")) return FileVideo;
-    if (mime.startsWith("audio/")) return FileAudio;
-    if (mime.includes("pdf") || mime.includes("doc")) return FileText;
-    if (
-      mime.includes("javascript") ||
-      mime.includes("typescript") ||
-      mime.includes("code")
-    )
-      return FileCode;
-    return FileIcon;
+  const openItem = (file: DBFile) => {
+    if (file.type === "folder") {
+      setFolderId(file.id);
+      setQuery("");
+    } else {
+      setPending({ kind: "details", file });
+    }
   };
 
-  return (
-    <div className="relative w-full h-screen bg-background overflow-hidden flex flex-col">
-      <ParticleField density={25} />
-      <CarbonFiber className="w-48" opacity={0.1} />
-      <div className="absolute inset-0 grid-pattern opacity-5 pointer-events-none" />
+  const menuFor = (file: DBFile) => [
+    ...(file.type === "folder"
+      ? [{ label: "Open", icon: Folder, onSelect: () => openItem(file) }]
+      : [
+          { label: "Download", icon: Download, onSelect: () => download(file) },
+          { label: "Copy link", icon: Link2, onSelect: () => copyLink(file) },
+          { label: "Details", icon: Info, onSelect: () => setPending({ kind: "details", file }) },
+        ]),
+    "divider" as const,
+    {
+      label: "Rename",
+      icon: PenLine,
+      onSelect: () => {
+        setNameDraft(file.name);
+        setPending({ kind: "rename", file });
+      },
+    },
+    { label: "Move to…", icon: FolderInput, onSelect: () => setPending({ kind: "move", file }) },
+    "divider" as const,
+    { label: "Delete", icon: Trash2, danger: true, onSelect: () => setPending({ kind: "delete", file }) },
+  ];
 
+  /* ------------------------------------------------------- drag and drop */
+
+  const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
+  const onDragEnter = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current++;
+    setDragging(true);
+  };
+  const onDragLeave = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragging(false);
+  };
+  const onDrop = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth.current = 0;
+    setDragging(false);
+    if (e.dataTransfer.files.length) upload(e.dataTransfer.files);
+  };
+
+  /* ------------------------------------------------------------- render */
+
+  const quota = quotaQuery.data;
+  const loading = filesQuery.isLoading;
+  const busyUpload = uploads.length > 0 && uploads.some((u) => !u.done);
+  const here = trail[trail.length - 1];
+
+  return (
+    <div
+      className="page relative"
+      onDragEnter={onDragEnter}
+      onDragOver={(e) => hasFiles(e) && e.preventDefault()}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
       <input
+        ref={fileInput}
         type="file"
-        ref={fileInputRef}
-        className="hidden"
-        onChange={handleFileUpload}
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => {
+          if (e.target.files?.length) upload(e.target.files);
+          e.target.value = "";
+        }}
       />
 
-      {/* Header */}
-      <header className="relative z-30 border-b border-border/30 bg-background/40 backdrop-blur-xl shrink-0">
-        <div className="max-w-[1800px] mx-auto px-6 py-4">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center space-x-4">
-              <button
-                onClick={handleGoBack}
-                className="p-2 hover:bg-white/5 rounded-md transition-colors border border-border/20"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-
-              <div className="flex flex-col">
-                <h1 className="text-lg font-semibold">Files</h1>
-                <nav className="flex items-center space-x-1 mt-0.5 text-xs text-muted-foreground whitespace-nowrap overflow-hidden">
-                  {breadcrumbs.map((crumb, idx) => (
-                    <div
-                      key={crumb.id || "root"}
-                      className="flex items-center shrink-0"
-                    >
-                      {idx > 0 && (
-                        <ChevronRight className="w-3 h-3 mx-1 opacity-50" />
-                      )}
-                      <button
-                        onClick={() => setCurrentFolderId(crumb.id)}
-                        className={`hover:text-foreground transition-colors ${crumb.id === currentFolderId ? "text-primary font-medium" : ""}`}
-                      >
-                        {crumb.name}
-                      </button>
-                    </div>
-                  ))}
-                </nav>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-3 w-full md:w-auto">
-              <div className="relative flex-1 md:w-72">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Search files..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-secondary/30 border border-border/20 rounded-md focus:border-primary/50 text-sm transition-all outline-none"
-                />
-              </div>
-
-              <div className="flex items-center space-x-1 bg-secondary/30 border border-border/20 rounded-md p-1">
-                <button
-                  onClick={() => setViewMode("grid")}
-                  className={`p-1.5 rounded-md ${viewMode === "grid" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-                >
-                  <Grid className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => setViewMode("list")}
-                  className={`p-1.5 rounded-md ${viewMode === "list" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-                >
-                  <List className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => setActiveModal("new_folder")}
-                  className="p-2 bg-secondary/30 border border-border/20 rounded-md hover:bg-secondary/50 transition-colors"
-                  title="New Folder"
-                >
-                  <FolderPlus className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => setActiveModal("upload")}
-                  className="flex items-center space-x-2 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-sm font-medium transition-colors"
-                >
-                  <Upload className="w-4 h-4" />
-                  <span>Upload</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="relative z-10 flex-1 overflow-hidden flex">
-        {/* Sidebar */}
-        <aside className="w-72 border-r border-border/10 bg-background/20 backdrop-blur-sm p-6 overflow-y-auto shrink-0 hidden lg:flex flex-col space-y-8">
-          <section>
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4">
-              Storage Usage
-            </h3>
-            <div className="p-4 rounded-lg bg-white/5 border border-border/10 space-y-3">
-              <div className="flex justify-between text-xs font-mono">
-                <span>Used Capacity</span>
-                <span>
-                  {formatSize(storage?.used_bytes || 0)} /{" "}
-                  {formatSize(storage?.quota_bytes || 5368709120)}
-                </span>
-              </div>
-              <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
-                <motion.div
-                  className="h-full bg-primary"
-                  initial={{ width: 0 }}
-                  animate={{
-                    width: `${Math.min(100, ((storage?.used_bytes || 0) / (storage?.quota_bytes || 5368709120)) * 100)}%`,
-                  }}
-                />
-              </div>
-            </div>
-          </section>
-
-          <section className="flex-1">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4">
-              Quick Filters
-            </h3>
-            <div className="space-y-1 text-sm">
-              {[
-                {
-                  name: "Documents",
-                  icon: FileText,
-                  count: files.filter((f) => f.mime_type?.includes("pdf"))
-                    .length,
-                },
-                {
-                  name: "Images",
-                  icon: FileImage,
-                  count: files.filter((f) => f.mime_type?.startsWith("image/"))
-                    .length,
-                },
-                {
-                  name: "Videos",
-                  icon: FileVideo,
-                  count: files.filter((f) => f.mime_type?.startsWith("video/"))
-                    .length,
-                },
-              ].map((cat) => (
-                <button
-                  key={cat.name}
-                  className="w-full flex items-center justify-between p-2 rounded-md hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors group"
-                >
-                  <div className="flex items-center space-x-3">
-                    <cat.icon className="w-4 h-4 group-hover:text-primary transition-colors" />
-                    <span>{cat.name}</span>
-                  </div>
-                  <span className="text-xs opacity-50">{cat.count}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        </aside>
-
-        {/* Content Viewport */}
-        <section className="flex-1 overflow-y-auto p-8 bg-black/5 no-scrollbar">
-          <AnimatePresence mode="wait">
-            {isFilesLoading ? (
-              <div className="h-full flex items-center justify-center">
-                <Loader2 className="w-8 h-8 animate-spin text-primary" />
-              </div>
-            ) : !visibleFiles.length ? (
-              <motion.div
-                key="empty"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="h-full flex flex-col items-center justify-center opacity-30"
-              >
-                <Folder className="w-16 h-16 mb-4" strokeWidth={1} />
-                <p className="text-sm">Empty Directory</p>
-              </motion.div>
-            ) : (
-              <motion.div
-                key={currentFolderId || "root"}
-                layout
-                className={
-                  viewMode === "grid"
-                    ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4"
-                    : "bg-white/5 border border-border/20 rounded-lg overflow-hidden"
-                }
-              >
-                {viewMode === "grid" ? (
-                  visibleFiles.map((file) => (
-                    <FileCard
-                      key={file.id}
-                      file={file}
-                      isSelected={selectedFileId === file.id}
-                      onSelect={() => setSelectedFileId(file.id)}
-                      onOpen={() =>
-                        file.type === "folder"
-                          ? handleFolderOpen(file.id)
-                          : (setSelectedFileId(file.id),
-                            setActiveModal("details"))
-                      }
-                      onDelete={() => {
-                        setSelectedFileId(file.id);
-                        setActiveModal("delete");
-                      }}
-                      onMove={() => {
-                        setSelectedFileId(file.id);
-                        setActiveModal("move");
-                      }}
-                      onView={() => handleDownload(file)}
-                      onShare={() => handleShare(file)}
-                      icon={getFileIcon(file.type, file.mime_type)}
-                    />
-                  ))
-                ) : (
-                  <table className="w-full text-left text-sm border-collapse">
-                    <thead className="border-b border-border/10 text-muted-foreground text-xs uppercase bg-white/5">
-                      <tr>
-                        <th className="px-6 py-4 font-medium">Name</th>
-                        <th className="px-6 py-4 font-medium">Size</th>
-                        <th className="px-6 py-4 font-medium">Modified</th>
-                        <th className="px-6 py-4 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/5">
-                      {visibleFiles.map((file) => (
-                        <FileRow
-                          key={file.id}
-                          file={file}
-                          isSelected={selectedFileId === file.id}
-                          onSelect={() => setSelectedFileId(file.id)}
-                          onOpen={() =>
-                            file.type === "folder"
-                              ? handleFolderOpen(file.id)
-                              : (setSelectedFileId(file.id),
-                                setActiveModal("details"))
-                          }
-                          onDelete={() => {
-                            setSelectedFileId(file.id);
-                            setActiveModal("delete");
-                          }}
-                          onMove={() => {
-                            setSelectedFileId(file.id);
-                            setActiveModal("move");
-                          }}
-                          onView={() => handleDownload(file)}
-                          onShare={() => handleShare(file)}
-                          icon={getFileIcon(file.type, file.mime_type)}
-                        />
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </section>
-      </main>
-
-      {/* --- MODALS --- */}
-      <AnimatePresence>
-        {activeModal === "details" && selectedFile && (
-          <DetailsModal
-            file={selectedFile}
-            onClose={() => setActiveModal(null)}
-            onDownload={() => handleDownload(selectedFile)}
-            onShare={() => handleShare(selectedFile)}
-            icon={getFileIcon(selectedFile.type, selectedFile.mime_type)}
-          />
-        )}
-
-        {activeModal === "move" && selectedFile && (
-          <ModalWrapper onClose={() => setActiveModal(null)} title="Move Item">
-            <div className="space-y-4">
-              <p className="text-xs text-muted-foreground mb-4">
-                Select target destination for{" "}
-                <span className="text-white font-bold">
-                  "{selectedFile.name}"
-                </span>
-                :
-              </p>
-              <div className="max-h-60 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
-                <button
-                  onClick={() =>
-                    moveFileMutation.mutate({
-                      fileId: selectedFile.id,
-                      targetFolderId: null,
-                    })
-                  }
-                  className="w-full flex items-center space-x-3 p-3 rounded-lg bg-white/5 border border-white/5 hover:border-primary/40 transition-all text-sm"
-                >
-                  <Folder className="w-4 h-4 text-primary" />
-                  <span>Main Directory (Root)</span>
-                </button>
-                {allFolders
-                  .filter((f) => f.id !== selectedFile.id)
-                  .map((folder) => (
-                    <button
-                      key={folder.id}
-                      onClick={() =>
-                        moveFileMutation.mutate({
-                          fileId: selectedFile.id,
-                          targetFolderId: folder.id,
-                        })
-                      }
-                      className="w-full flex items-center space-x-3 p-3 rounded-lg bg-white/5 border border-white/5 hover:border-primary/40 transition-all text-sm"
-                    >
-                      <Folder className="w-4 h-4 text-primary" />
-                      <span>{folder.name}</span>
-                    </button>
-                  ))}
-              </div>
-              <div className="flex justify-end pt-4">
-                <button
-                  onClick={() => setActiveModal(null)}
-                  className="px-4 py-2 text-sm text-muted-foreground hover:text-white transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </ModalWrapper>
-        )}
-
-        {activeModal === "new_folder" && (
-          <ModalWrapper onClose={() => setActiveModal(null)} title="New Folder">
-            <div className="space-y-4">
-              <input
-                autoFocus
-                type="text"
-                value={newFolderName}
-                onChange={(e) => setNewFolderName(e.target.value)}
-                onKeyDown={(e) =>
-                  e.key === "Enter" &&
-                  createFolderMutation.mutate(newFolderName)
-                }
-                placeholder="Folder name"
-                className="w-full bg-white/5 border border-border/20 rounded-lg px-4 py-2.5 text-sm outline-none focus:border-primary/50"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  onClick={() => setActiveModal(null)}
-                  className="px-4 py-2 text-sm text-muted-foreground"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={() => createFolderMutation.mutate(newFolderName)}
-                  disabled={!newFolderName.trim()}
-                  className="px-6 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-semibold hover:bg-primary/90 transition-colors"
-                >
-                  Create
-                </button>
-              </div>
-            </div>
-          </ModalWrapper>
-        )}
-
-        {activeModal === "upload" && (
-          <ModalWrapper
-            onClose={() => setActiveModal(null)}
-            title="Upload File"
-          >
-            <div className="flex flex-col items-center justify-center p-8 space-y-6 text-center">
-              {uploadFileMutation.isPending ? (
-                <Loader2 className="w-12 h-12 text-primary animate-spin" />
-              ) : (
-                <>
-                  <Upload className="w-10 h-10 text-primary opacity-50" />
-                  <p className="text-sm text-muted-foreground">
-                    Select a file to sync to your workspace.
-                  </p>
-                  <button
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full py-3 bg-primary text-primary-foreground rounded-lg text-sm font-bold hover:bg-primary/90"
-                  >
-                    Choose File
-                  </button>
-                </>
-              )}
-            </div>
-          </ModalWrapper>
-        )}
-
-        {activeModal === "delete" && selectedFile && (
-          <ModalWrapper onClose={() => setActiveModal(null)} title="Delete?">
-            <div className="space-y-6 text-center">
-              <p className="text-sm text-muted-foreground">
-                Confirm removal of{" "}
-                <span className="font-bold text-white">
-                  "{selectedFile.name}"
-                </span>
-                ?
-              </p>
-              <div className="flex justify-center gap-3">
-                <button
-                  onClick={() => setActiveModal(null)}
-                  className="px-6 py-2 border border-border/20 rounded-lg text-sm"
-                >
-                  No
-                </button>
-                <button
-                  onClick={() => deleteFileMutation.mutate(selectedFile)}
-                  className="px-6 py-2 bg-red-600 text-white rounded-lg text-sm font-bold"
-                >
-                  Yes, Delete
-                </button>
-              </div>
-            </div>
-          </ModalWrapper>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-};
-
-// --- SUB-COMPONENTS ---
-
-const ModalWrapper = ({ children, onClose, title }: any) => (
-  <motion.div
-    className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/70 backdrop-blur-md"
-    initial={{ opacity: 0 }}
-    animate={{ opacity: 1 }}
-    exit={{ opacity: 0 }}
-    onClick={onClose}
-  >
-    <motion.div
-      className="bg-zinc-900 border border-border/20 w-full max-w-sm rounded-2xl p-8 relative shadow-2xl"
-      initial={{ scale: 0.9, y: 10 }}
-      animate={{ scale: 1, y: 0 }}
-      exit={{ scale: 0.9, y: 10 }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-bold">{title}</h2>
-        <button onClick={onClose} className="p-1 hover:bg-white/5 rounded-full">
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-      {children}
-    </motion.div>
-  </motion.div>
-);
-
-const FileCard = ({
-  file,
-  isSelected,
-  onSelect,
-  onOpen,
-  onDelete,
-  onMove,
-  onView,
-  onShare,
-  icon: Icon,
-}: any) => {
-  return (
-    <motion.div
-      layout
-      className={`group relative p-4 rounded-xl border transition-all cursor-pointer h-48 flex flex-col ${isSelected ? "border-primary bg-primary/5 shadow-xl" : "border-border/10 hover:border-primary/30 hover:bg-white/5"}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect();
-      }}
-      onDoubleClick={onOpen}
-    >
-      <div className="flex-1 flex flex-col items-center justify-center space-y-4">
-        <Icon
-          className={`w-12 h-12 ${file.type === "folder" ? "text-primary/70" : "text-muted-foreground/30 group-hover:text-foreground/70"}`}
-          strokeWidth={1}
-        />
-        <div className="text-center w-full px-2">
-          <h3
-            className="text-xs font-semibold truncate leading-tight"
-            title={file.name}
-          >
-            {file.name}
-          </h3>
-          <p className="text-[10px] text-muted-foreground mt-1">
-            {file.type === "folder" ? "Folder" : formatSize(file.size_bytes)}
-          </p>
-        </div>
-      </div>
-
-      <div className="absolute top-2 right-2 flex space-x-0.5 opacity-0 group-hover:opacity-100 transition-all scale-90 origin-top-right">
-        {file.type === "file" && (
+      <PageHeader
+        title="FILE_STORAGE"
+        path={
+          quota
+            ? `~/files · ${formatBytes(quota.used_bytes)} of ${formatBytes(quota.quota_bytes)} used · drop files anywhere to upload`
+            : "~/files"
+        }
+        actions={
           <>
+            <label className="relative block w-full sm:w-56">
+              <span className="sr-only">Search this folder</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden />
+              <input
+                type="search"
+                className="field h-10 pl-9"
+                placeholder="Search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <div className="segmented shrink-0" role="group" aria-label="Layout">
+              <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")} aria-label="Grid">
+                <LayoutGrid className="h-4 w-4" aria-hidden />
+              </button>
+              <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")} aria-label="List">
+                <List className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onView();
+              type="button"
+              className="btn btn-secondary btn-icon"
+              aria-label="New folder"
+              title="New folder"
+              onClick={() => {
+                setNameDraft("");
+                setPending({ kind: "new-folder" });
               }}
-              className="p-2 hover:bg-white/10 rounded-md"
-              title="View"
             >
-              <Eye className="w-3.5 h-3.5" />
+              <FolderPlus className="h-4 w-4" aria-hidden />
             </button>
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onShare();
-              }}
-              className="p-2 hover:bg-white/10 rounded-md"
-              title="Share"
+              type="button"
+              className="btn btn-primary"
+              onClick={() => fileInput.current?.click()}
+              disabled={busyUpload}
             >
-              <Share2 className="w-3.5 h-3.5" />
+              {busyUpload ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
+              {busyUpload ? "Uploading" : "Upload"}
             </button>
           </>
-        )}
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onMove();
-          }}
-          className="p-2 hover:bg-white/10 rounded-md"
-          title="Move"
-        >
-          <Move className="w-3.5 h-3.5" />
-        </button>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
-          className="p-2 hover:bg-red-500/10 rounded-md text-red-400"
-          title="Delete"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
-      </div>
-    </motion.div>
-  );
-};
+        }
+      />
 
-const FileRow = ({
-  file,
-  isSelected,
-  onSelect,
-  onOpen,
-  onDelete,
-  onMove,
-  onView,
-  onShare,
-  icon: Icon,
-}: any) => {
-  return (
-    <motion.tr
-      layout
-      className={`group transition-colors cursor-pointer ${isSelected ? "bg-primary/5" : "hover:bg-white/5"}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect();
-      }}
-      onDoubleClick={onOpen}
-    >
-      <td className="px-6 py-4 max-w-[200px]">
-        <div className="flex items-center space-x-3">
-          <Icon
-            className={`w-4 h-4 shrink-0 ${file.type === "folder" ? "text-primary" : "text-muted-foreground/50"}`}
-          />
-          <span className="font-semibold truncate" title={file.name}>
-            {file.name}
-          </span>
-        </div>
-      </td>
-      <td className="px-6 py-4 text-muted-foreground text-xs font-mono">
-        {file.type === "folder" ? "--" : formatSize(file.size_bytes)}
-      </td>
-      <td className="px-6 py-4 text-muted-foreground text-xs">
-        {formatDate(file.uploaded_at)}
-      </td>
-      <td className="px-6 py-4 text-right">
-        <div className="flex items-center justify-end space-x-1 opacity-0 group-hover:opacity-100 transition-all">
-          {file.type === "file" && (
-            <>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onView();
-                }}
-                className="p-2 hover:bg-white/10 rounded-md"
-                title="View"
-              >
-                <Eye className="w-4 h-4" />
+      {/* Breadcrumb */}
+      <nav aria-label="Folder path" className="mb-4 -mx-1 overflow-x-auto">
+        <ol className="flex min-w-max items-center gap-0.5 px-1">
+          {trail.map((crumb, i) => {
+            const last = i === trail.length - 1;
+            return (
+              <li key={crumb.id ?? "root"} className="flex items-center">
+                {i > 0 && <ChevronRight className="mx-0.5 h-3.5 w-3.5 text-ink-3" aria-hidden />}
+                <button
+                  type="button"
+                  onClick={() => setFolderId(crumb.id)}
+                  aria-current={last ? "page" : undefined}
+                  className={`min-h-9 max-w-[200px] truncate rounded-[var(--radius-xs)] px-2 font-mono text-[13px] transition-colors hover:bg-surface-2 ${
+                    last ? "text-ink" : "text-ink-3 hover:text-ink"
+                  }`}
+                >
+                  {crumb.name}
+                </button>
+              </li>
+            );
+          })}
+          {!loading && (
+            <li className="ml-2 font-mono text-xs text-ink-3">
+              {items.length} item{items.length === 1 ? "" : "s"}
+            </li>
+          )}
+        </ol>
+      </nav>
+
+      {/* Upload progress */}
+      <AnimatePresence>
+        {uploads.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.15 } }}
+            className="panel mb-4 p-3"
+            role="status"
+          >
+            <p className="mb-2 font-mono text-xs text-ink-3">
+              Uploading {uploads.filter((u) => u.done).length}/{uploads.length}
+            </p>
+            <ul className="space-y-1">
+              {uploads.slice(0, 4).map((u) => (
+                <li key={u.name} className="flex items-center gap-2 text-sm text-ink-2">
+                  {u.done ? (
+                    <span className="status-dot bg-success" aria-hidden />
+                  ) : (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-3" aria-hidden />
+                  )}
+                  <span className="truncate">{u.name}</span>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Content */}
+      <div>
+        {loading ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 3xl:grid-cols-7">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="skeleton h-[132px] rounded-[var(--radius-lg)]" />
+            ))}
+          </div>
+        ) : filesQuery.error ? (
+          <EmptyState
+            icon={HardDrive}
+            title="Couldn't load this folder"
+            body={filesQuery.error instanceof Error ? filesQuery.error.message : undefined}
+            action={
+              <button className="btn btn-secondary" onClick={() => filesQuery.refetch()}>
+                Try again
               </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onShare();
-                }}
-                className="p-2 hover:bg-white/10 rounded-md"
-                title="Share"
-              >
-                <Share2 className="w-4 h-4" />
+            }
+          />
+        ) : items.length === 0 ? (
+          query ? (
+            <EmptyState
+              icon={Search}
+              title={`Nothing matches “${query}”`}
+              body="Search looks at names in this folder only."
+              action={
+                <button className="btn btn-secondary" onClick={() => setQuery("")}>
+                  Clear search
+                </button>
+              }
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              className="flex w-full flex-col items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-line-strong px-6 py-16 text-center transition-colors hover:border-signal hover:bg-signal-soft"
+            >
+              <span className="mb-4 grid h-12 w-12 place-items-center rounded-[var(--radius-md)] border border-line bg-surface-2">
+                <Upload className="h-5 w-5 text-ink-2" aria-hidden />
+              </span>
+              <span className="text-base font-semibold text-ink">
+                {folderId ? "This folder is empty" : "No files yet"}
+              </span>
+              <span className="mt-1.5 max-w-sm text-sm text-ink-2">
+                Drop files here or tap to choose. Up to 5 MB each.
+              </span>
+            </button>
+          )
+        ) : view === "grid" ? (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 3xl:grid-cols-7">
+            {items.map((file) => (
+              <GridItem key={file.id} file={file} onOpen={() => openItem(file)} menu={menuFor(file)} />
+            ))}
+          </ul>
+        ) : (
+          <div className="panel">
+            <div className="hidden grid-cols-[1fr_110px_120px_44px] gap-3 border-b border-line px-4 py-2.5 md:grid">
+              <span className="eyebrow">Name</span>
+              <span className="eyebrow text-right">Size</span>
+              <span className="eyebrow text-right">Changed</span>
+              <span className="sr-only">Actions</span>
+            </div>
+            <ul className="divide-y divide-line">
+              {items.map((file) => (
+                <ListItem key={file.id} file={file} onOpen={() => openItem(file)} menu={menuFor(file)} />
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      {/* Drop overlay */}
+      <AnimatePresence>
+        {dragging && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.15 }}
+            className="pointer-events-none fixed inset-0 z-[70] grid place-items-center bg-[color-mix(in_oklch,var(--surface-0)_80%,transparent)] p-6"
+          >
+            <div className="flex flex-col items-center rounded-[var(--radius-lg)] border-2 border-dashed border-signal bg-surface px-10 py-12 text-center">
+              <Upload className="mb-3 h-6 w-6 text-signal" aria-hidden />
+              <p className="text-base font-semibold text-ink">Drop to upload</p>
+              <p className="mt-1 font-mono text-xs text-ink-3">into {here.name}</p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* New folder / rename */}
+      <Dialog
+        open={pending?.kind === "new-folder" || pending?.kind === "rename"}
+        onClose={() => setPending(null)}
+        title={pending?.kind === "rename" ? "Rename" : "New folder"}
+        description={pending?.kind === "new-folder" ? `Inside ${here.name}` : undefined}
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setPending(null)}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="name-form"
+              className="btn btn-primary"
+              disabled={!nameDraft.trim() || createFolderM.isPending || renameM.isPending}
+            >
+              {pending?.kind === "rename" ? "Rename" : "Create folder"}
+            </button>
+          </>
+        }
+      >
+        <form
+          id="name-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const name = nameDraft.trim();
+            if (!name) return;
+            if (pending?.kind === "rename") renameM.mutate({ id: pending.file.id, name });
+            else createFolderM.mutate(name);
+          }}
+        >
+          <label htmlFor="name-input" className="field-label">
+            Name
+          </label>
+          <input
+            id="name-input"
+            className="field"
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
+            placeholder="Design assets"
+            data-autofocus
+            autoComplete="off"
+          />
+        </form>
+      </Dialog>
+
+      {/* Move */}
+      <Dialog
+        open={pending?.kind === "move"}
+        onClose={() => setPending(null)}
+        title={pending?.kind === "move" ? `Move “${pending.file.name}”` : "Move"}
+        size="sm"
+      >
+        {pending?.kind === "move" && (
+          <MoveList
+            file={pending.file}
+            folders={foldersQuery.data ?? []}
+            busy={moveM.isPending}
+            onPick={(to) => moveM.mutate({ id: pending.file.id, to })}
+          />
+        )}
+      </Dialog>
+
+      {/* Details */}
+      <Dialog
+        open={pending?.kind === "details"}
+        onClose={() => setPending(null)}
+        title={pending?.kind === "details" ? pending.file.name : "Details"}
+        size="sm"
+        footer={
+          pending?.kind === "details" ? (
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => copyLink(pending.file)}>
+                <Link2 className="h-4 w-4" aria-hidden />
+                Copy link
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => download(pending.file)} data-autofocus>
+                <Download className="h-4 w-4" aria-hidden />
+                Download
               </button>
             </>
-          )}
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onMove();
-            }}
-            className="p-2 hover:bg-white/10 rounded-md"
-            title="Move"
-          >
-            <Move className="w-4 h-4" />
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete();
-            }}
-            className="p-2 hover:bg-white/10 rounded-md text-red-400"
-            title="Delete"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
-      </td>
-    </motion.tr>
-  );
-};
-
-const DetailsModal = ({
-  file,
-  onClose,
-  onDownload,
-  onShare,
-  icon: Icon,
-}: any) => {
-  return (
-    <motion.div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/70 backdrop-blur-md"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      onClick={onClose}
-    >
-      <motion.div
-        className="bg-zinc-900 border border-border/20 w-full max-w-sm rounded-2xl p-10 h-auto flex flex-col items-center text-center space-y-8"
-        initial={{ scale: 0.9 }}
-        animate={{ scale: 1 }}
-        onClick={(e) => e.stopPropagation()}
+          ) : undefined
+        }
       >
-        <div className="w-20 h-20 rounded-2xl bg-primary/10 flex items-center justify-center relative">
-          <Icon className="w-10 h-10 text-primary" />
-          <div className="absolute inset-0 blur-xl bg-primary/10 -z-10" />
-        </div>
-        <div className="w-full">
-          <h2 className="text-xl font-bold truncate px-4" title={file.name}>
-            {file.name}
-          </h2>
-          <p className="text-[10px] text-muted-foreground uppercase mt-1 tracking-widest">
-            Metadata Profile
-          </p>
-        </div>
-        <div className="w-full space-y-2">
-          {[
-            {
-              label: "Size",
-              value:
-                file.type === "folder" ? "N/A" : formatSize(file.size_bytes),
-            },
-            { label: "Date", value: formatDate(file.uploaded_at) },
-          ].map((s) => (
-            <div
-              key={s.label}
-              className="flex justify-between p-3 rounded-xl bg-white/5 text-xs"
-            >
-              <span className="text-muted-foreground uppercase">{s.label}</span>
-              <span className="font-bold">{s.value}</span>
-            </div>
-          ))}
-        </div>
-        <div className="w-full flex flex-col gap-2">
-          <button
-            onClick={onDownload}
-            className="w-full py-3 bg-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/20"
-          >
-            Download File
-          </button>
-          <button
-            onClick={() => {
-              onClose();
-              onShare();
-            }}
-            className="w-full py-3 bg-white/5 hover:bg-white/10 text-xs font-bold rounded-xl transition-all border border-white/5 flex items-center justify-center gap-2"
-          >
-            <Share2 className="w-4 h-4" /> Share Link
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-};
+        {pending?.kind === "details" && (
+          <Details file={pending.file} location={pending.file.parent_folder_id ? folderById.get(pending.file.parent_folder_id)?.name : "All files"} />
+        )}
+      </Dialog>
 
-export default FilesManager;
+      <ConfirmDialog
+        open={pending?.kind === "delete"}
+        onClose={() => setPending(null)}
+        title={pending?.kind === "delete" ? `Delete “${pending.file.name}”?` : "Delete?"}
+        body={
+          pending?.kind === "delete" && pending.file.type === "folder"
+            ? "The folder and everything inside it will be removed. This can't be undone."
+            : "The file is removed from storage. This can't be undone."
+        }
+        busy={deleteM.isPending}
+        onConfirm={() => pending?.kind === "delete" && deleteM.mutate(pending.file)}
+      />
+
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Items                                                                      */
+/* -------------------------------------------------------------------------- */
+
+type MenuItems = Parameters<typeof Menu>[0]["items"];
+
+function GridItem({ file, onOpen, menu }: { file: DBFile; onOpen: () => void; menu: MenuItems }) {
+  const k = kindOf(file);
+  const isFolder = file.type === "folder";
+  return (
+    <li className="group relative">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="card-link panel spot flex h-full min-h-[132px] w-full flex-col justify-between p-4 text-left"
+        aria-label={`${isFolder ? "Open folder" : "View"} ${file.name}`}
+      >
+        <span
+          className={`grid h-10 w-10 place-items-center rounded-[var(--radius-md)] border border-line ${
+            isFolder ? "bg-signal-soft" : "bg-surface-2"
+          }`}
+        >
+          <k.icon className={`h-[18px] w-[18px] ${k.tint}`} strokeWidth={1.75} aria-hidden />
+        </span>
+        <span className="mt-4 block min-w-0">
+          <span className="block truncate text-sm font-medium text-ink" title={file.name}>
+            {file.name}
+          </span>
+          <span className="mt-1 block truncate font-mono text-[11px] text-ink-3">
+            {isFolder ? "Folder" : `${formatBytes(file.size_bytes)} · ${k.label}`}
+          </span>
+        </span>
+      </button>
+      <div className="reveal-on-hover absolute right-2 top-2">
+        <Menu label={`Actions for ${file.name}`} trigger={<MoreHorizontal className="h-4 w-4" />} items={menu} />
+      </div>
+    </li>
+  );
+}
+
+function ListItem({ file, onOpen, menu }: { file: DBFile; onOpen: () => void; menu: MenuItems }) {
+  const k = kindOf(file);
+  const isFolder = file.type === "folder";
+  return (
+    <li className="group grid grid-cols-[1fr_44px] items-center gap-3 px-2 md:grid-cols-[1fr_110px_120px_44px] md:px-4">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="-mx-2 flex min-h-14 min-w-0 items-center gap-3 rounded-[var(--radius-sm)] px-2 text-left transition-colors hover:bg-surface-2 md:-mx-2"
+      >
+        <k.icon className={`h-[18px] w-[18px] shrink-0 ${k.tint}`} strokeWidth={1.75} aria-hidden />
+        <span className="min-w-0">
+          <span className="block truncate text-sm text-ink">{file.name}</span>
+          <span className="block truncate font-mono text-[11px] text-ink-3 md:hidden">
+            {isFolder ? "Folder" : formatBytes(file.size_bytes)} · {relativeTime(file.updated_at)}
+          </span>
+        </span>
+      </button>
+      <span className="hidden text-right font-mono text-xs tabular-nums text-ink-3 md:block">
+        {isFolder ? "—" : formatBytes(file.size_bytes)}
+      </span>
+      <span className="hidden text-right font-mono text-xs text-ink-3 md:block">{relativeTime(file.updated_at)}</span>
+      <div className="reveal-on-hover justify-self-end">
+        <Menu label={`Actions for ${file.name}`} trigger={<MoreHorizontal className="h-4 w-4" />} items={menu} />
+      </div>
+    </li>
+  );
+}
+
+function MoveList({
+  file,
+  folders,
+  busy,
+  onPick,
+}: {
+  file: DBFile;
+  folders: DBFile[];
+  busy: boolean;
+  onPick: (to: string | null) => void;
+}) {
+  // A folder can't move into itself or anything below it.
+  const blocked = useMemo(() => {
+    const set = new Set<string>([file.id]);
+    if (file.type === "folder") {
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const f of folders) {
+          if (f.parent_folder_id && set.has(f.parent_folder_id) && !set.has(f.id)) {
+            set.add(f.id);
+            grew = true;
+          }
+        }
+      }
+    }
+    return set;
+  }, [file, folders]);
+
+  const options = [
+    { id: null as string | null, name: "All files" },
+    ...folders.filter((f) => !blocked.has(f.id)).map((f) => ({ id: f.id as string | null, name: f.name })),
+  ];
+
+  return (
+    <ul className="-mx-2 max-h-[50dvh] space-y-0.5 overflow-y-auto">
+      {options.map((o) => {
+        const current = o.id === file.parent_folder_id;
+        return (
+          <li key={o.id ?? "root"}>
+            <button
+              type="button"
+              disabled={current || busy}
+              onClick={() => onPick(o.id)}
+              className="flex min-h-11 w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 text-left text-sm text-ink transition-colors hover:bg-surface-2 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
+            >
+              {o.id ? (
+                <Folder className="h-4 w-4 text-signal" aria-hidden />
+              ) : (
+                <HardDrive className="h-4 w-4 text-ink-3" aria-hidden />
+              )}
+              <span className="flex-1 truncate">{o.name}</span>
+              {current && <span className="font-mono text-[11px] text-ink-3">current</span>}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Details({ file, location }: { file: DBFile; location?: string }) {
+  const k = kindOf(file);
+  const rows: [string, string][] = [
+    ["Type", file.mime_type || k.label],
+    ["Size", formatBytes(file.size_bytes)],
+    ["Location", location || "All files"],
+    ["Uploaded", new Date(file.uploaded_at || file.created_at).toLocaleString()],
+    ["Changed", relativeTime(file.updated_at)],
+  ];
+  return (
+    <div>
+      <div className="mb-5 grid h-28 place-items-center rounded-[var(--radius-md)] border border-line bg-surface-2">
+        <k.icon className={`h-8 w-8 ${k.tint}`} strokeWidth={1.5} aria-hidden />
+      </div>
+      <dl className="divide-y divide-line">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-center justify-between gap-4 py-2.5">
+            <dt className="eyebrow">{label}</dt>
+            <dd className="truncate text-right font-mono text-[13px] text-ink-2">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}

@@ -1,242 +1,80 @@
 "use client";
 
-import { ArrowRight, Coffee, Github, Rocket } from "lucide-react";
-import { motion, easeOut } from "motion/react";
+/**
+ * ONBOARDING 3/3 — three honest ways in: try it as a guest, make an account,
+ * or sign in.
+ */
+
+import Link from "next/link";
+import { motion } from "motion/react";
+import { ArrowLeft, ArrowRight, KeyRound, UserPlus, UserRound } from "lucide-react";
+import GuestButton from "../ui/GuestButton";
+import { EASE_OUT } from "../ui/kit";
 
 interface OnboardingCTAProps {
   onSignIn: () => void;
+  onSignUp?: () => void;
 }
 
-/**
- * ONBOARDING CTA - Fixed for responsiveness
- *
- * Fixes:
- * - Made fully responsive
- * - Added overflow handling
- * - Reduced delays
- * - Fixed mobile layout
- */
+export default function OnboardingCTA({ onSignIn, onSignUp }: OnboardingCTAProps) {
+  const card = (delay: number) => ({
+    initial: { opacity: 0, y: 14 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.5, ease: EASE_OUT, delay },
+  });
 
-const pageVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      duration: 0.5,
-      ease: easeOut,
-      when: "beforeChildren",
-      staggerChildren: 0.08,
-    },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.4, ease: easeOut },
-  },
-};
-
-const statsGridVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      duration: 0.4,
-      staggerChildren: 0.08,
-    },
-  },
-};
-
-const OnboardingCTA = ({ onSignIn }: OnboardingCTAProps) => {
   return (
-    <div className="relative w-full min-h-screen bg-background flex items-center justify-center overflow-y-auto overflow-x-hidden py-8 md:py-0">
-      {/* Grid pattern background */}
-      <div className="absolute inset-0 grid-pattern opacity-20" />
-
-      {/* Animated corner accents */}
+    <div className="mx-auto max-w-4xl">
       <motion.div
-        className="absolute top-0 left-0 w-48 h-48 md:w-64 md:h-64 bg-primary opacity-5 blur-3xl"
-        animate={{ scale: [1, 1.2, 1], opacity: [0.05, 0.08, 0.05] }}
-        transition={{ duration: 4, repeat: Infinity }}
-      />
-      <motion.div
-        className="absolute bottom-0 right-0 w-48 h-48 md:w-64 md:h-64 bg-primary opacity-5 blur-3xl"
-        animate={{ scale: [1, 1.2, 1], opacity: [0.05, 0.08, 0.05] }}
-        transition={{ duration: 4, repeat: Infinity, delay: 2 }}
-      />
-
-      {/* Content */}
-      <motion.div
-        className="relative z-10 w-full max-w-4xl px-4 sm:px-6 md:px-8 text-center"
-        variants={pageVariants}
-        initial="hidden"
-        animate="visible"
+        className="mb-8 text-center sm:mb-12"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: EASE_OUT }}
       >
-        {/* Status indicator */}
-        <motion.div
-          className="inline-flex items-center space-x-2 px-3 md:px-4 py-1.5 md:py-2 bg-secondary border border-border/30 rounded-sm mb-6 md:mb-8"
-          variants={itemVariants}
-        >
-          <Rocket className="w-3.5 h-3.5 md:w-4 md:h-4 text-primary" />
-          <span
-            className="text-muted-foreground text-xs md:text-sm"
-            style={{ fontFamily: "IBM Plex Mono, monospace" }}
-          >
-            READY FOR DEPLOYMENT
-          </span>
-        </motion.div>
-
-        {/* Main heading */}
-        <motion.h1
-          className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl tracking-tight text-foreground mb-4 md:mb-6 leading-tight"
-          variants={itemVariants}
-        >
-          Your Journey
-          <br />
-          <span className="text-primary">Begins Here</span>
-        </motion.h1>
-
-        <motion.p
-          className="text-muted-foreground text-base md:text-lg lg:text-xl leading-relaxed max-w-2xl mx-auto mb-8 md:mb-12 px-4"
-          variants={itemVariants}
-        >
-          Join the developers who&apos;ve traded bloated dashboards for
-          something truly exceptional. No marketing speak, just honest
-          engineering.
-        </motion.p>
-
-        {/* CTA Button */}
-        <motion.button
-          onClick={onSignIn}
-          className="group w-full sm:w-auto inline-flex justify-center items-center space-x-2 md:space-x-3 px-6 md:px-8 py-3 md:py-4 bg-primary text-primary-foreground rounded-sm hover:bg-destructive transition-all duration-200 border border-primary mb-8 md:mb-12"
-          style={{ fontFamily: "IBM Plex Mono, monospace" }}
-          variants={itemVariants}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-        >
-          <span className="text-base md:text-lg">Initialize Session</span>
-          <ArrowRight className="w-4 h-4 md:w-5 md:h-5 group-hover:translate-x-1 transition-transform" />
-        </motion.button>
-
-        {/* Social proof / Stats */}
-        <motion.div
-          className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6 max-w-3xl mx-auto"
-          variants={statsGridVariants}
-        >
-          <motion.div
-            className="terminal-glass p-4 md:p-6 rounded-sm border border-border/20 hover:border-primary/50 transition-all"
-            variants={itemVariants}
-            whileHover={{ y: -3, scale: 1.01 }}
-          >
-            <Github
-              className="w-6 h-6 md:w-8 md:h-8 text-primary mb-2 md:mb-3 mx-auto"
-              strokeWidth={1.5}
-            />
-            <div
-              className="text-2xl md:text-3xl text-foreground mb-1 md:mb-2"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
-            >
-              10K+
-            </div>
-            <div className="text-sm text-muted-foreground">Stars on GitHub</div>
-            <div
-              className="text-xs text-muted-foreground mt-2"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
-            >
-              Open source ftw
-            </div>
-          </motion.div>
-
-          <motion.div
-            className="terminal-glass p-4 md:p-6 rounded-sm border border-border/20 hover:border-primary/50 transition-all"
-            variants={itemVariants}
-            whileHover={{ y: -3, scale: 1.01 }}
-          >
-            <Coffee
-              className="w-6 h-6 md:w-8 md:h-8 text-primary mb-2 md:mb-3 mx-auto"
-              strokeWidth={1.5}
-            />
-            <div
-              className="text-2xl md:text-3xl text-foreground mb-1 md:mb-2"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
-            >
-              ∞
-            </div>
-            <div className="text-sm text-muted-foreground">Cups of Coffee</div>
-            <div
-              className="text-xs text-muted-foreground mt-2"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
-            >
-              Fuel for innovation
-            </div>
-          </motion.div>
-
-          <motion.div
-            className="terminal-glass p-4 md:p-6 rounded-sm border border-border/20 hover:border-primary/50 transition-all"
-            variants={itemVariants}
-            whileHover={{ y: -3, scale: 1.01 }}
-          >
-            <Rocket
-              className="w-6 h-6 md:w-8 md:h-8 text-primary mb-2 md:mb-3 mx-auto"
-              strokeWidth={1.5}
-            />
-            <div
-              className="text-2xl md:text-3xl text-foreground mb-1 md:mb-2"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
-            >
-              24/7
-            </div>
-            <div className="text-sm text-muted-foreground">Always Shipping</div>
-            <div
-              className="text-xs text-muted-foreground mt-2"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
-            >
-              Move fast, build things
-            </div>
-          </motion.div>
-        </motion.div>
-
-        {/* Terminal-style footer quote */}
-        <motion.div
-          className="mt-8 md:mt-12 terminal-glass-strong rounded-sm overflow-hidden border border-border/30 max-w-2xl mx-auto"
-          variants={itemVariants}
-        >
-          <div
-            className="p-4 md:p-6 text-left"
-            style={{ fontFamily: "IBM Plex Mono, monospace" }}
-          >
-            <div className="text-muted-foreground text-xs md:text-sm mb-2">
-              <span className="text-primary">$</span> fortune
-            </div>
-            <div className="text-foreground text-xs md:text-sm pl-3 md:pl-4 border-l-2 border-primary ml-2">
-              &quot;Talk is cheap. Show me the code.&quot;
-              <div className="text-muted-foreground text-xs mt-2">
-                — Linus Torvalds
-              </div>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Progress indicator */}
-        <motion.div
-          className="flex items-center justify-center space-x-2 md:space-x-3 mt-8 md:mt-12"
-          variants={itemVariants}
-        >
-          <div className="w-8 md:w-12 h-1 bg-border/30" />
-          <div className="w-8 md:w-12 h-1 bg-border/30" />
-          <motion.div
-            className="w-8 md:w-12 h-1 bg-primary"
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: 0.4, ease: easeOut, delay: 0.3 }}
-          />
-        </motion.div>
+        <p className="eyebrow mb-4">03 · Get in</p>
+        <h1 className="display text-ink">Pick how you want to look around.</h1>
+        <p className="mx-auto mt-4 max-w-[52ch] text-base text-ink-2">
+          A guest sandbox comes with sample projects and a few overdue tasks, so the agents have something to find.
+        </p>
       </motion.div>
+
+      <div className="grid gap-3 sm:gap-4 md:grid-cols-3">
+        <motion.section className="panel-raised relative flex flex-col p-6 md:col-span-1 md:row-span-1" {...card(0.08)} aria-labelledby="guest-t">
+          <span className="chip mb-5 self-start border-signal/30 bg-signal-soft text-signal">Fastest</span>
+          <UserRound className="mb-3 h-6 w-6 text-signal" strokeWidth={1.5} />
+          <h2 id="guest-t" className="text-lg font-semibold text-ink">Explore as guest</h2>
+          <p className="mt-1.5 flex-1 text-sm leading-relaxed text-ink-2">
+            No email. A private sandbox for this browser, ready in a few seconds.
+          </p>
+          <GuestButton className="btn btn-primary btn-lg mt-6 w-full" label="Start the sandbox" />
+        </motion.section>
+
+        <motion.section className="panel flex flex-col p-6" {...card(0.13)} aria-labelledby="new-t">
+          <UserPlus className="mb-3 mt-11 h-6 w-6 text-ink-2" strokeWidth={1.5} />
+          <h2 id="new-t" className="text-lg font-semibold text-ink">Create an account</h2>
+          <p className="mt-1.5 flex-1 text-sm leading-relaxed text-ink-2">
+            Keep your projects, tasks and files. Email and password, confirmed by email.
+          </p>
+          <button type="button" onClick={() => (onSignUp ? onSignUp() : onSignIn())} className="btn btn-secondary btn-lg mt-6 w-full">
+            Create account <ArrowRight />
+          </button>
+        </motion.section>
+
+        <motion.section className="panel flex flex-col p-6" {...card(0.17)} aria-labelledby="in-t">
+          <KeyRound className="mb-3 mt-11 h-6 w-6 text-ink-2" strokeWidth={1.5} />
+          <h2 id="in-t" className="text-lg font-semibold text-ink">Sign in</h2>
+          <p className="mt-1.5 flex-1 text-sm leading-relaxed text-ink-2">Back again? Your workspace is where you left it.</p>
+          <button type="button" onClick={onSignIn} className="btn btn-secondary btn-lg mt-6 w-full">
+            Sign in <ArrowRight />
+          </button>
+        </motion.section>
+      </div>
+
+      <div className="mt-8 flex justify-center sm:justify-start">
+        <Link href="/onboarding/features" className="btn btn-ghost">
+          <ArrowLeft /> Back
+        </Link>
+      </div>
     </div>
   );
-};
-
-export default OnboardingCTA;
+}
