@@ -86,13 +86,13 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
               <div>
                 <h1
                   className="text-xl text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   ANALYTICS
                 </h1>
                 <p
                   className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   DATA_INSIGHTS_v0.2.0
                 </p>
@@ -110,7 +110,7 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                    style={{ fontFamily: "var(--font-mono)" }}
                   >
                     {range.toUpperCase()}
                   </button>
@@ -125,7 +125,7 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
                 <Download className="w-4 h-4 text-muted-foreground" />
                 <span
                   className="text-sm text-muted-foreground hidden md:inline"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   EXPORT
                 </span>
@@ -163,20 +163,20 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
                         ? "text-green-400 bg-green-400/10 border border-green-400/30"
                         : "text-red-400 bg-red-400/10 border border-red-400/30"
                     }`}
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                    style={{ fontFamily: "var(--font-mono)" }}
                   >
                     {metric.change}
                   </span>
                 </div>
                 <div
                   className="text-xs text-muted-foreground mb-2"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   {metric.label}
                 </div>
                 <div
                   className="text-3xl text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   {metric.value}
                 </div>
@@ -197,7 +197,7 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
             <div className="flex items-center justify-between mb-6">
               <h3
                 className="text-sm text-foreground"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 TRAFFIC_OVERVIEW
               </h3>
@@ -219,7 +219,7 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
                 <span
                   key={day}
                   className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   {day}
                 </span>
@@ -237,7 +237,7 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
             <div className="flex items-center justify-between mb-6">
               <h3
                 className="text-sm text-foreground"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 TOP_PAGES
               </h3>
@@ -255,13 +255,13 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
                   <div className="flex items-center justify-between">
                     <span
                       className="text-sm text-foreground"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                      style={{ fontFamily: "var(--font-mono)" }}
                     >
                       {page.page}
                     </span>
                     <span
                       className="text-xs text-muted-foreground"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                      style={{ fontFamily: "var(--font-mono)" }}
                     >
                       {page.views.toLocaleString()}
                     </span>
@@ -290,7 +290,7 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
           <div className="flex items-center justify-between mb-6">
             <h3
               className="text-sm text-foreground"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
+              style={{ fontFamily: "var(--font-mono)" }}
             >
               REAL_TIME_ACTIVITY
             </h3>
@@ -302,7 +302,7 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
               />
               <span
                 className="text-xs text-muted-foreground"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 LIVE
               </span>
@@ -312,13 +312,13 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
             <div className="text-center">
               <div
                 className="text-4xl text-foreground mb-2"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 247
               </div>
               <div
                 className="text-xs text-muted-foreground"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 ACTIVE_USERS
               </div>
@@ -326,13 +326,13 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
             <div className="text-center">
               <div
                 className="text-4xl text-foreground mb-2"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 1,432
               </div>
               <div
                 className="text-xs text-muted-foreground"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 SESSIONS_TODAY
               </div>
@@ -340,13 +340,13 @@ const Analytics = ({ onNavigate }: AnalyticsProps) => {
             <div className="text-center">
               <div
                 className="text-4xl text-foreground mb-2"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 98.7%
               </div>
               <div
                 className="text-xs text-muted-foreground"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 UPTIME
               </div>

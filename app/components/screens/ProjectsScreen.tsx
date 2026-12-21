@@ -1,712 +1,390 @@
 "use client";
 
-import { motion, AnimatePresence } from "motion/react";
+/**
+ * PROJECTS — the portfolio. Cards with generated covers (or the project's
+ * own image), real links, a detail view with dev tools, and a create/edit
+ * form. Shares the ["projects", uid] cache with the dashboard.
+ */
+
+import { useMemo, useState } from "react";
+import { motion } from "motion/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft,
-  Github,
-  ExternalLink,
-  Star,
-  Code2,
-  Zap,
-  Database,
-  Globe,
-  Plus,
-  Trash2,
   Edit3,
-  Maximize2,
-  MoreVertical,
+  ExternalLink,
+  FolderGit2,
+  FolderSearch,
+  Github,
+  MoreHorizontal,
+  Plus,
+  Star,
+  Trash2,
 } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
-import { CarbonFiber } from "../effects/CarbonFiber";
-import ParticleField from "../effects/ParticleField";
-import {
-  getProjects,
-  createProject,
-  updateProject,
-  deleteProject,
-  toggleProjectStatus,
-  type ProjectFilter,
-} from "@/lib/api/projects";
+import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store/auth-store";
-import type { Project, ProjectInsert } from "@/lib/types/database";
+import { createProject, deleteProject, getProjects, updateProject } from "@/lib/api/projects";
+import type { Project, ProjectStatus } from "@/lib/types/database";
 import { ProjectDetailModal } from "../ui/ProjectDetailModal";
+import { ProjectCover } from "../ui/ProjectCover";
+import { ConfirmDialog, Dialog, EmptyState, Menu, PageHeader, StatTile, enter, relativeTime } from "../ui/kit";
 
 interface ProjectsScreenProps {
   onNavigate: (screen: string) => void;
 }
 
-// Icon mapping
-const iconMap: Record<string, any> = {
-  Code2,
-  Zap,
-  Database,
-  Globe,
+type Filter = "all" | "active" | "wip" | "archived";
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "active", label: "Live" },
+  { id: "wip", label: "In progress" },
+  { id: "archived", label: "Archived" },
+];
+
+const STATUS_DOT: Record<string, string> = {
+  active: "bg-success",
+  wip: "bg-[var(--warning)]",
+  completed: "bg-ink-2",
+  archived: "bg-ink-3",
 };
 
-const ProjectsScreen = ({ onNavigate }: ProjectsScreenProps) => {
-  // --- AUTH ---
+interface FormState {
+  title: string;
+  description: string;
+  status: ProjectStatus;
+  tags: string;
+  github_url: string;
+  demo_url: string;
+}
+const EMPTY_FORM: FormState = { title: "", description: "", status: "active", tags: "", github_url: "", demo_url: "" };
+
+export default function ProjectsScreen({ onNavigate }: ProjectsScreenProps) {
   const { user } = useAuthStore();
-
-  // --- STATE ---
-  const [hoveredProject, setHoveredProject] = useState<string | null>(null);
-  const [filter, setFilter] = useState<ProjectFilter>("all");
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Modal states
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [editingProject, setEditingProject] = useState<Project | null>(null);
-  const [viewingProject, setViewingProject] = useState<Project | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Form state
-  const [formData, setFormData] = useState<Partial<ProjectInsert>>({
-    title: "",
-    description: "",
-    status: "active",
-    tags: [],
-    icon: "Code2",
-    gradient: "from-red-500/20 to-purple-500/20",
+  const qc = useQueryClient();
+  const key = ["projects", user?.id];
+  const { data: projects = [], isLoading, error } = useQuery({
+    queryKey: key,
+    queryFn: () => getProjects(user!.id),
+    enabled: !!user,
   });
+  const setProjects = (fn: (p: Project[]) => Project[]) => qc.setQueryData<Project[]>(key, (old = []) => fn(old));
 
-  // --- FETCH PROJECTS ---
-  useEffect(() => {
-    const fetchProjectsData = async () => {
-      if (!user?.id) {
-        setError("No user logged in");
-        setIsLoading(false);
-        return;
-      }
+  const [filter, setFilter] = useState<Filter>("all");
+  const [viewing, setViewing] = useState<Project | null>(null);
+  const [editing, setEditing] = useState<Project | "new" | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [formError, setFormError] = useState<string>("");
+  const [saving, setSaving] = useState(false);
+  const [confirm, setConfirm] = useState<Project | null>(null);
 
-      try {
-        setIsLoading(true);
-        setError(null);
-        const data = await getProjects(user.id, filter);
-        setProjects(data);
-      } catch (err) {
-        console.error("Error fetching projects:", err);
-        setError(
-          err instanceof Error ? err.message : "Failed to load projects",
-        );
-      } finally {
-        setIsLoading(false);
-      }
+  const visible = useMemo(
+    () => (filter === "all" ? projects : projects.filter((p) => p.status === filter)),
+    [projects, filter],
+  );
+  const stars = projects.reduce((s, p) => s + (p.stars || 0), 0);
+
+  const openForm = (p: Project | "new") => {
+    setFormError("");
+    setForm(
+      p === "new"
+        ? EMPTY_FORM
+        : {
+            title: p.title,
+            description: p.description || "",
+            status: p.status,
+            tags: (p.tags || []).join(", "),
+            github_url: p.github_url || "",
+            demo_url: p.demo_url || "",
+          },
+    );
+    setViewing(null);
+    setEditing(p);
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !editing) return;
+    if (!form.title.trim()) return setFormError("Every project needs a name.");
+    const fields = {
+      title: form.title.trim(),
+      description: form.description.trim(),
+      status: form.status,
+      tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
+      github_url: form.github_url.trim() || null,
+      demo_url: form.demo_url.trim() || null,
     };
-
-    fetchProjectsData();
-  }, [user?.id, filter]);
-
-  // --- HANDLERS ---
-
-  const handleCreateProject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user?.id) return;
-
+    setSaving(true);
     try {
-      setIsSubmitting(true);
-      setError(null);
-
-      const newProject = await createProject({
-        user_id: user.id,
-        title: formData.title || "",
-        description: formData.description || "",
-        status: formData.status || "active",
-        tags: formData.tags || [],
-        icon: formData.icon || "Code2",
-        gradient: formData.gradient || "from-red-500/20 to-purple-500/20",
-        github_url: formData.github_url || null,
-        demo_url: formData.demo_url || null,
-        readme: null,
-        npm_url: null,
-        featured_image: null,
-        visibility: "public",
-        featured: false,
-        tech_stack: [],
-        language: null,
-        last_commit_at: null,
-      });
-
-      setProjects([newProject, ...projects]);
-      setIsCreateModalOpen(false);
-      resetForm();
-    } catch (err) {
-      console.error("Error creating project:", err);
-      setError(err instanceof Error ? err.message : "Failed to create project");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleUpdateProject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingProject) return;
-
-    try {
-      setIsSubmitting(true);
-      setError(null);
-
-      const updated = await updateProject(editingProject.id, {
-        title: formData.title,
-        description: formData.description,
-        status: formData.status,
-        tags: formData.tags,
-        icon: formData.icon,
-        gradient: formData.gradient,
-        github_url: formData.github_url || null,
-        demo_url: formData.demo_url || null,
-      });
-
-      setProjects(projects.map((p) => (p.id === updated.id ? updated : p)));
-      setEditingProject(null);
-      resetForm();
-    } catch (err) {
-      console.error("Error updating project:", err);
-      setError(err instanceof Error ? err.message : "Failed to update project");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDeleteProject = async (
-    projectId: string,
-    e?: React.MouseEvent,
-  ) => {
-    e?.stopPropagation(); // Prevent opening detailed view
-    if (!confirm("Are you sure you want to delete this project?")) return;
-
-    try {
-      await deleteProject(projectId);
-      setProjects(projects.filter((p) => p.id !== projectId));
-      // If we deleted the currently viewed project, close the modal
-      if (viewingProject?.id === projectId) {
-        setViewingProject(null);
+      if (editing === "new") {
+        const created = await createProject({
+          ...fields,
+          user_id: user.id,
+          icon: "Code2",
+          gradient: "",
+          readme: null,
+          npm_url: null,
+          featured_image: null,
+          visibility: "public",
+          featured: false,
+          tech_stack: [],
+          language: null,
+          last_commit_at: null,
+        });
+        setProjects((p) => [created, ...p]);
+        toast.success("Project created");
+      } else {
+        const updated = await updateProject(editing.id, fields);
+        setProjects((p) => p.map((x) => (x.id === updated.id ? updated : x)));
+        toast.success("Project saved");
       }
+      setEditing(null);
     } catch (err) {
-      console.error("Error deleting project:", err);
-      setError(err instanceof Error ? err.message : "Failed to delete project");
+      setFormError(err instanceof Error ? err.message : "Couldn't save the project.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const openCreateModal = () => {
-    resetForm();
-    setIsCreateModalOpen(true);
-  };
-
-  const openEditModal = (project: Project, e?: React.MouseEvent) => {
-    e?.stopPropagation(); // Prevent opening detailed view
-    setFormData({
-      title: project.title,
-      description: project.description,
-      status: project.status,
-      tags: project.tags || [],
-      icon: project.icon,
-      gradient: project.gradient,
-      github_url: project.github_url || "",
-      demo_url: project.demo_url || "",
-    });
-    setEditingProject(project);
-  };
-
-  const resetForm = () => {
-    setFormData({
-      title: "",
-      description: "",
-      status: "active",
-      tags: [],
-      icon: "Code2",
-      gradient: "from-red-500/20 to-purple-500/20",
-    });
-  };
-
-  // --- STATS ---
-  const stats = {
-    total: projects.length,
-    active: projects.filter((p) => p.status === "active").length,
-    wip: projects.filter((p) => p.status === "wip").length,
-    stars: projects.reduce((sum, p) => sum + (p.stars || 0), 0),
+  const remove = async () => {
+    const p = confirm;
+    if (!p) return;
+    setConfirm(null);
+    setViewing(null);
+    setProjects((list) => list.filter((x) => x.id !== p.id));
+    try {
+      await deleteProject(p.id);
+      toast.success("Project deleted");
+    } catch {
+      setProjects((list) => [p, ...list]);
+      toast.error("Couldn't delete the project.");
+    }
   };
 
   return (
-    <div className="relative w-full h-screen bg-background overflow-hidden flex flex-col">
-      {/* Particle field */}
-      <ParticleField density={40} />
-
-      {/* Carbon fiber texture on sides */}
-      <CarbonFiber className="w-32" opacity={0.3} />
-
-      {/* Grid pattern background */}
-      <div className="absolute inset-0 grid-pattern opacity-15" />
-
-      {/* LOADING STATE */}
-      {isLoading && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-          <div className="terminal-glass-strong p-8 rounded-sm border border-border/30">
-            <p className="text-sm text-muted-foreground font-mono">
-              LOADING_PROJECTS...
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* ERROR STATE */}
-      {error && (
-        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-50">
-          <div className="terminal-glass-strong p-4 rounded-sm border border-destructive/50 bg-destructive/10">
-            <p className="text-sm text-destructive font-mono">ERROR: {error}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="relative z-10 border-b border-border/30 bg-background/90 backdrop-blur-xl shrink-0">
-        <div className="max-w-[1800px] mx-auto px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <motion.button
-                onClick={() => onNavigate("dashboard")}
-                className="p-2 hover:bg-secondary rounded-sm transition-colors"
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-              >
-                <ArrowLeft
-                  className="w-5 h-5 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-              </motion.button>
-              <div>
-                <h1
-                  className="text-xl text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  PROJECT_REPOSITORY
-                </h1>
-                <p
-                  className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  ~/developer/projects
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              {/* Filters */}
-              {(["all", "active", "archived", "wip"] as const).map((f) => (
-                <motion.button
-                  key={f}
-                  onClick={() => setFilter(f)}
-                  className={`px-4 py-2 rounded-sm text-sm transition-all ${
-                    filter === f
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-secondary text-muted-foreground hover:text-foreground border border-border/30"
-                  }`}
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                >
-                  {f.toUpperCase()}
-                </motion.button>
-              ))}
-
-              {/* Create Button */}
-              <motion.button
-                onClick={openCreateModal}
-                className="flex items-center space-x-2 px-4 py-2 bg-primary text-primary-foreground rounded-sm"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                <Plus className="w-4 h-4" />
-                <span style={{ fontFamily: "IBM Plex Mono, monospace" }}>
-                  NEW
+    <div className="page">
+      <PageHeader
+        eyebrow="02 · Projects"
+        title="Projects"
+        description="What you've built, with the links that prove it. Open a card for stats and dev tools."
+        actions={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => onNavigate("agents?run=project-audit")}>
+              <FolderSearch /> Audit
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => openForm("new")}>
+              <Plus /> New project
+            </button>
+          </>
+        }
+      >
+        <div className="no-scrollbar -mx-[var(--gutter)] overflow-x-auto px-[var(--gutter)]">
+          <div className="segmented" role="group" aria-label="Filter projects">
+            {FILTERS.map((f) => (
+              <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                {f.label}
+                <span className="ml-1.5 text-ink-3">
+                  {f.id === "all" ? projects.length : projects.filter((p) => p.status === f.id).length}
                 </span>
-              </motion.button>
-            </div>
+              </button>
+            ))}
           </div>
         </div>
-      </div>
+      </PageHeader>
 
-      {/* Projects Grid */}
-      <div className="relative z-10 flex-1 overflow-y-auto">
-        <div className="max-w-[1800px] mx-auto px-8 py-8">
-          {/* Stats bar */}
-          <motion.div
-            className="grid grid-cols-4 gap-4 mb-8"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            {[
-              { label: "TOTAL_PROJECTS", value: stats.total },
-              { label: "ACTIVE", value: stats.active },
-              { label: "IN_PROGRESS", value: stats.wip },
-              { label: "TOTAL_STARS", value: stats.stars.toLocaleString() },
-            ].map((stat, i) => (
-              <motion.div
-                key={stat.label}
-                className="terminal-glass p-4 rounded-sm border border-border/20"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.1 }}
+      <motion.section aria-label="Project numbers" className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" {...enter(0.05)}>
+        <StatTile label="Projects" value={projects.length} icon={FolderGit2} loading={isLoading} />
+        <StatTile label="Live" value={projects.filter((p) => p.status === "active").length} loading={isLoading} />
+        <StatTile label="In progress" value={projects.filter((p) => p.status === "wip").length} loading={isLoading} />
+        <StatTile label="Stars" value={stars.toLocaleString()} icon={Star} loading={isLoading} />
+      </motion.section>
+
+      {error ? (
+        <EmptyState icon={FolderGit2} title="Couldn't load projects" body={(error as Error).message} />
+      ) : isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="panel overflow-hidden">
+              <div className="skeleton h-36 rounded-none" />
+              <div className="space-y-2 p-5">
+                <div className="skeleton h-5 w-1/2" />
+                <div className="skeleton h-4 w-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : visible.length === 0 ? (
+        <EmptyState
+          icon={FolderGit2}
+          title={filter === "all" ? "No projects yet" : "Nothing in this filter"}
+          body={filter === "all" ? "Add the first thing you've built. A repo link and a live demo make it count." : "Try another filter."}
+          action={
+            filter === "all" && (
+              <button type="button" className="btn btn-primary" onClick={() => openForm("new")}>
+                <Plus /> New project
+              </button>
+            )
+          }
+        />
+      ) : (
+        <motion.ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4" {...enter(0.1)}>
+          {visible.map((p) => (
+            <li key={p.id} className="group card-link panel relative flex flex-col overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setViewing(p)}
+                className="flex flex-1 flex-col text-left"
+                aria-label={`Open ${p.title}`}
               >
-                <div
-                  className="text-xs text-muted-foreground mb-1"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  {stat.label}
+                <div className="h-36 shrink-0 border-b border-line">
+                  <ProjectCover project={p} />
                 </div>
-                <div
-                  className="text-2xl text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  {stat.value}
+                <div className="flex flex-1 flex-col p-5">
+                  <h2 className="pr-8 text-base font-semibold text-ink">{p.title}</h2>
+                  <p className="mt-1.5 line-clamp-2 flex-1 text-sm leading-relaxed text-ink-2">
+                    {p.description || "No description yet."}
+                  </p>
+                  {p.tags?.length > 0 && (
+                    <ul className="mt-4 flex flex-wrap gap-1.5">
+                      {p.tags.slice(0, 4).map((t) => (
+                        <li key={t} className="chip">
+                          {t}
+                        </li>
+                      ))}
+                      {p.tags.length > 4 && <li className="chip">+{p.tags.length - 4}</li>}
+                    </ul>
+                  )}
                 </div>
-              </motion.div>
-            ))}
-          </motion.div>
-
-          {/* Projects grid */}
-          {projects.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="text-muted-foreground text-sm font-mono">
-                No projects found.{" "}
-                {filter !== "all"
-                  ? `Try changing the filter.`
-                  : "Create your first project!"}
-              </p>
-            </div>
-          ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {projects.map((project, index) => {
-                const Icon = iconMap[project.icon || "Code2"] || Code2;
-                return (
-                  <motion.div
-                    key={project.id}
-                    className="relative group cursor-pointer"
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                    onMouseEnter={() => setHoveredProject(project.id)}
-                    onMouseLeave={() => setHoveredProject(null)}
-                    onClick={() => setViewingProject(project)}
-                    whileHover={{
-                      scale: 1.02,
-                      y: -4,
-                      transition: { duration: 0.2 },
-                    }}
-                    layoutId={`project-${project.id}`}
-                  >
-                    <div className="terminal-glass-strong rounded-sm border border-border/30 overflow-hidden h-full flex flex-col group-hover:border-primary/50 transition-all duration-300">
-                      {/* Card header with gradient */}
-                      <div
-                        className={`relative p-6 bg-gradient-to-br ${
-                          project.gradient
-                        } overflow-hidden`}
-                      >
-                        <motion.div
-                          className="absolute inset-0 bg-background"
-                          initial={{ opacity: 0.5 }}
-                          whileHover={{ opacity: 0.3 }}
-                        />
-
-                        {/* Animated background pattern */}
-                        <motion.div
-                          className="absolute inset-0 opacity-10"
-                          style={{
-                            backgroundImage:
-                              "repeating-linear-gradient(45deg, transparent, transparent 10px, currentColor 10px, currentColor 11px)",
-                          }}
-                          animate={{
-                            x: hoveredProject === project.id ? [0, 20, 0] : 0,
-                          }}
-                          transition={{ duration: 3, repeat: Infinity }}
-                        />
-
-                        <div className="relative z-10 flex items-start justify-between">
-                          <motion.div
-                            animate={
-                              hoveredProject === project.id
-                                ? { rotate: 360, scale: 1.1 }
-                                : {}
-                            }
-                            transition={{ duration: 0.6 }}
-                          >
-                            <Icon
-                              className="w-8 h-8 text-primary-foreground"
-                              strokeWidth={1.5}
-                            />
-                          </motion.div>
-
-                          {/* Admin Controls */}
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button
-                              onClick={(e) => openEditModal(project, e)}
-                              className="p-1.5 bg-black/50 rounded-sm hover:bg-black/70 text-white transition-colors"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={(e) =>
-                                handleDeleteProject(project.id, e)
-                              }
-                              className="p-1.5 bg-black/50 rounded-sm hover:bg-destructive/70 text-white transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Card body */}
-                      <div className="p-6 flex-1 flex flex-col">
-                        <h3
-                          className="text-xl text-foreground mb-2"
-                          style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                        >
-                          {project.title}
-                        </h3>
-                        <p className="text-sm text-muted-foreground mb-4 leading-relaxed flex-1 line-clamp-3">
-                          {project.description}
-                        </p>
-
-                        {/* Tags */}
-                        <div className="flex flex-wrap gap-2 mb-4">
-                          {(project.tags || []).slice(0, 3).map((tag) => (
-                            <span
-                              key={tag}
-                              className="px-2 py-1 bg-secondary border border-border/30 rounded-sm text-xs text-muted-foreground font-mono"
-                            >
-                              #{tag}
-                            </span>
-                          ))}
-                          {(project.tags || []).length > 3 && (
-                            <span className="px-2 py-1 bg-secondary/50 rounded-sm text-xs text-muted-foreground font-mono">
-                              +{(project.tags?.length || 0) - 3}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Stats */}
-                        <div className="flex items-center justify-between pt-4 border-t border-border/20">
-                          <div
-                            className="flex items-center space-x-4 text-xs text-muted-foreground"
-                            style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                          >
-                            <div className="flex items-center space-x-1">
-                              <Star className="w-3.5 h-3.5" />
-                              <span>
-                                {(project.stars || 0).toLocaleString()}
-                              </span>
-                            </div>
-                            <div
-                              className={`px-2 py-0.5 rounded-sm uppercase text-[10px] tracking-wider ${
-                                project.status === "active"
-                                  ? "bg-green-500/10 text-green-500"
-                                  : project.status === "wip"
-                                    ? "bg-yellow-500/10 text-yellow-500"
-                                    : "bg-gray-500/10 text-gray-500"
-                              }`}
-                            >
-                              {project.status}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
-                            <span>Click for details</span>
-                            <Maximize2 className="w-3 h-3" />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Hover effect line */}
-                      <motion.div
-                        className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent"
-                        initial={{ scaleX: 0 }}
-                        whileHover={{ scaleX: 1 }}
-                        transition={{ duration: 0.3 }}
-                      />
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Footer */}
-          <motion.div
-            className="mt-12 text-center"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.8 }}
-          >
-            <p
-              className="text-muted-foreground text-sm"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
-            >
-              // "Talk is cheap. Show me the code." — Linus Torvalds
-            </p>
-          </motion.div>
-        </div>
-      </div>
-
-      {/* CREATE/EDIT MODAL */}
-      {(isCreateModalOpen || editingProject) && (
-        <div className="fixed inset-0 z-999 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-          <motion.div
-            className="terminal-glass-strong p-8 rounded-sm border border-border/30 max-w-2xl w-full max-h-[90vh] overflow-y-auto"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-          >
-            <h2 className="text-2xl font-mono text-foreground mb-6">
-              {editingProject ? "EDIT_PROJECT" : "CREATE_PROJECT"}
-            </h2>
-
-            <form
-              onSubmit={
-                editingProject ? handleUpdateProject : handleCreateProject
-              }
-            >
-              <div className="space-y-4">
-                <div>
-                  <label className="text-sm font-mono text-muted-foreground">
-                    Title *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.title}
-                    onChange={(e) =>
-                      setFormData({ ...formData, title: e.target.value })
-                    }
-                    className="w-full bg-input border border-border/40 rounded-sm px-3 py-2 text-foreground"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="text-sm font-mono text-muted-foreground">
-                    Description
-                  </label>
-                  <textarea
-                    value={formData.description}
-                    onChange={(e) =>
-                      setFormData({ ...formData, description: e.target.value })
-                    }
-                    className="w-full bg-input border border-border/40 rounded-sm px-3 py-2 text-foreground"
-                    rows={3}
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm font-mono text-muted-foreground">
-                      Status
-                    </label>
-                    <select
-                      value={formData.status}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          status: e.target.value as any,
-                        })
-                      }
-                      className="w-full bg-input border border-border/40 rounded-sm px-3 py-2 text-foreground"
-                    >
-                      <option value="active">Active</option>
-                      <option value="wip">In Progress</option>
-                      <option value="archived">Archived</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-sm font-mono text-muted-foreground">
-                      Icon
-                    </label>
-                    <select
-                      value={formData.icon}
-                      onChange={(e) =>
-                        setFormData({ ...formData, icon: e.target.value })
-                      }
-                      className="w-full bg-input border border-border/40 rounded-sm px-3 py-2 text-foreground"
-                    >
-                      <option value="Code2">Code</option>
-                      <option value="Zap">Zap</option>
-                      <option value="Database">Database</option>
-                      <option value="Globe">Globe</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-sm font-mono text-muted-foreground">
-                    GitHub URL (Required for AI/Tools)
-                  </label>
-                  <input
-                    type="url"
-                    value={formData.github_url || ""}
-                    onChange={(e) =>
-                      setFormData({ ...formData, github_url: e.target.value })
-                    }
-                    className="w-full bg-input border border-border/40 rounded-sm px-3 py-2 text-foreground"
-                    placeholder="https://github.com/..."
-                  />
-                </div>
-
-                <div>
-                  <label className="text-sm font-mono text-muted-foreground">
-                    Demo URL
-                  </label>
-                  <input
-                    type="url"
-                    value={formData.demo_url || ""}
-                    onChange={(e) =>
-                      setFormData({ ...formData, demo_url: e.target.value })
-                    }
-                    className="w-full bg-input border border-border/40 rounded-sm px-3 py-2 text-foreground"
-                    placeholder="https://demo.com"
-                  />
-                </div>
+              </button>
+              <div className="flex items-center gap-3 border-t border-line px-5 py-3 font-mono text-xs text-ink-3">
+                <span className="flex items-center gap-1.5 capitalize">
+                  <span className={`status-dot ${STATUS_DOT[p.status] ?? "bg-ink-3"}`} />
+                  {p.status === "wip" ? "in progress" : p.status === "active" ? "live" : p.status}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Star className="h-3 w-3" /> {(p.stars || 0).toLocaleString()}
+                </span>
+                <span className="hidden sm:inline">· {relativeTime(p.updated_at)}</span>
+                <span className="ml-auto flex items-center gap-0.5">
+                  {p.github_url && (
+                    <a href={p.github_url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-icon btn-sm" aria-label={`${p.title} on GitHub`}>
+                      <Github />
+                    </a>
+                  )}
+                  {p.demo_url && (
+                    <a href={p.demo_url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-icon btn-sm" aria-label={`${p.title} live demo`}>
+                      <ExternalLink />
+                    </a>
+                  )}
+                </span>
               </div>
-
-              <div className="flex items-center justify-end space-x-2 mt-6">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsCreateModalOpen(false);
-                    setEditingProject(null);
-                    resetForm();
-                  }}
-                  className="px-4 py-2 bg-secondary text-muted-foreground rounded-sm"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 bg-primary text-primary-foreground rounded-sm disabled:opacity-50"
-                >
-                  {isSubmitting
-                    ? "Saving..."
-                    : editingProject
-                      ? "Update"
-                      : "Create"}
-                </button>
+              <div className="absolute right-2 top-2 rounded-[var(--radius-sm)] bg-black/45 [&>div>.btn]:text-white">
+                <Menu
+                  label={`Actions for ${p.title}`}
+                  trigger={<MoreHorizontal />}
+                  items={[
+                    { label: "Edit", icon: Edit3, onSelect: () => openForm(p) },
+                    { label: "Delete", icon: Trash2, onSelect: () => setConfirm(p), danger: true },
+                  ]}
+                />
               </div>
-            </form>
-          </motion.div>
-        </div>
+            </li>
+          ))}
+        </motion.ul>
       )}
 
-      {/* DETAIL MODAL (NEW!) */}
-      {viewingProject && (
+      {/* Create / edit */}
+      <Dialog
+        open={!!editing}
+        onClose={() => setEditing(null)}
+        title={editing === "new" ? "New project" : "Edit project"}
+        size="md"
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>
+              Cancel
+            </button>
+            <button type="submit" form="project-form" className="btn btn-primary" disabled={saving}>
+              {saving ? "Saving…" : editing === "new" ? "Create project" : "Save changes"}
+            </button>
+          </>
+        }
+      >
+        <form id="project-form" onSubmit={submit} className="space-y-4" noValidate>
+          <div>
+            <label htmlFor="p-title" className="field-label">
+              Name
+            </label>
+            <input id="p-title" data-autofocus className="field" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Pulse" />
+          </div>
+          <div>
+            <label htmlFor="p-desc" className="field-label">
+              Two-line pitch
+            </label>
+            <textarea
+              id="p-desc"
+              className="field min-h-[88px]"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="What it does and who it's for."
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="p-status" className="field-label">
+                Status
+              </label>
+              <select id="p-status" className="field" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as ProjectStatus })}>
+                <option value="active">Live</option>
+                <option value="wip">In progress</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="p-tags" className="field-label">
+                Stack <span className="text-ink-3">(comma separated)</span>
+              </label>
+              <input id="p-tags" className="field" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="go, sqlite" />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="p-gh" className="field-label">
+              GitHub URL
+            </label>
+            <input id="p-gh" type="url" inputMode="url" className="field" value={form.github_url} onChange={(e) => setForm({ ...form, github_url: e.target.value })} placeholder="https://github.com/you/repo" />
+          </div>
+          <div>
+            <label htmlFor="p-demo" className="field-label">
+              Live demo URL
+            </label>
+            <input id="p-demo" type="url" inputMode="url" className="field" value={form.demo_url} onChange={(e) => setForm({ ...form, demo_url: e.target.value })} placeholder="https://…" />
+          </div>
+          {formError && <p className="text-sm text-signal">{formError}</p>}
+        </form>
+      </Dialog>
+
+      {viewing && (
         <ProjectDetailModal
-          project={viewingProject}
-          isOpen={!!viewingProject}
-          onClose={() => setViewingProject(null)}
-          onEdit={(p) => openEditModal(p)}
-          onDelete={(id) => handleDeleteProject(id)}
+          project={viewing}
+          isOpen={!!viewing}
+          onClose={() => setViewing(null)}
+          onEdit={(p) => openForm(p)}
+          onDelete={() => {
+            setConfirm(viewing);
+            setViewing(null);
+          }}
         />
       )}
+
+      <ConfirmDialog
+        open={!!confirm}
+        title="Delete this project?"
+        body={
+          <>
+            <span className="text-ink">{confirm?.title}</span> and its links will be removed. Tasks linked to it stay on your board.
+          </>
+        }
+        onConfirm={remove}
+        onClose={() => setConfirm(null)}
+      />
     </div>
   );
-};
-
-export default ProjectsScreen;
+}

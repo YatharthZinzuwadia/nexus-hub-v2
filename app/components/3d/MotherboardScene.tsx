@@ -1,685 +1,620 @@
 "use client";
 
-import React, { useRef, useState, useMemo, useEffect } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+/**
+ * SYSTEM MAP — a 3D motherboard where every chip is a screen of the app.
+ *
+ * Performance budget (what changed from v1 and why):
+ *  - No MeshReflectorMaterial: it re-rendered the whole scene into a 1024px
+ *    blurred mirror every frame. The board is now a shader grid (drei <Grid>).
+ *  - No shadows, no per-packet point lights (7 dynamic lights recompiled every
+ *    material). Packets are emissive and the bloom pass makes them glow.
+ *  - No chromatic aberration pass; bloom + vignette only, and only on
+ *    capable devices (PerformanceMonitor drops them and the DPR on decline).
+ *  - Every repeated part is instanced; random layouts are seeded so they don't
+ *    reshuffle on re-render; nothing allocates inside useFrame.
+ *  - The render loop stops when the canvas is off screen or the tab is hidden,
+ *    and goes on-demand under reduced motion.
+ *  - The camera fits the board to any aspect ratio (phone portrait to 32:9).
+ */
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
-  OrbitControls,
-  PerspectiveCamera,
-  Html,
-  MeshReflectorMaterial,
-  useCursor,
-  Sparkles,
   Edges,
+  Grid,
+  Html,
   Instance,
   Instances,
-  BakeShadows,
-  Float,
+  OrbitControls,
+  PerformanceMonitor,
+  useCursor,
 } from "@react-three/drei";
-import {
-  EffectComposer,
-  Bloom,
-  Vignette,
-  ChromaticAberration,
-} from "@react-three/postprocessing";
+import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
-import { Vector3, CatmullRomCurve3, TubeGeometry, Path } from "three";
 
-// -----------------------------------------------------------------------------
-// TYPES & CONSTANTS
-// -----------------------------------------------------------------------------
+/* -------------------------------------------------------------------------- */
+/* Types & constants                                                          */
+/* -------------------------------------------------------------------------- */
 
-interface Module {
+export interface BoardModule {
   id: string;
-  icon: any;
   label: string;
   screen: string;
   status: "online" | "idle" | "processing";
-  description: string;
+  /** Position on the board in percent (0–100) */
   position: { x: number; y: number };
 }
 
 interface MotherboardSceneProps {
-  modules: Module[];
+  modules: BoardModule[];
   onNavigate: (screen: string) => void;
   hoveredModule: string | null;
   setHoveredModule: (id: string | null) => void;
+  /** Lighter scene for phones: fewer parts, no post-processing, no orbit */
+  compact?: boolean;
+  /** User paused the idle motion (loops longer than 5s need a pause) */
+  paused?: boolean;
 }
 
-const BOARD_WIDTH = 40;
-const BOARD_HEIGHT = 28;
-const COLOR_ACCENT_RED = "#D81B1B"; // Cyberpunk Red
-const COLOR_ACCENT_WHITE = "#E5E7EB"; // Off-white
-const COLOR_WIRE_ACTIVE = "#D81B1B";
-const COLOR_WIRE_IDLE = "#4B5563"; // Grey-600
-const COLOR_DARK_METAL = "#111111"; // Almost black
-const COLOR_PCB = "#050505"; // Pitch black
+const BOARD_W = 40;
+const BOARD_H = 28;
+const CENTRAL_ID = "copilot";
 
-// Border Styles
-const BORDER_COLOR = "#b91c1c"; // Intense red for edges
-const BORDER_THRESHOLD = 20;
+const RED = new THREE.Color("#ff3b30");
+const RED_DIM = "#b0201a";
+const INK = "#f4ecea";
+const METAL = "#141212";
 
-const mapPosTo3D = (x: number, y: number) => {
-  return new Vector3(
-    (x / 100) * BOARD_WIDTH - BOARD_WIDTH / 2,
-    0.6,
-    (y / 100) * BOARD_HEIGHT - BOARD_HEIGHT / 2,
+const to3D = (x: number, y: number, h = 0.6) =>
+  new THREE.Vector3((x / 100) * BOARD_W - BOARD_W / 2, h, (y / 100) * BOARD_H - BOARD_H / 2);
+
+/** Deterministic PRNG (mulberry32) so the board looks the same every render */
+function seeded(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Places that random parts must avoid (chips, socket, fans, RAM) */
+const KEEP_OUT: [number, number, number][] = [
+  [0, 0, 5.2],
+  [-11, -7, 2.4],
+  [11, -7, 2.4],
+  [-11, 7, 2.4],
+  [11, 7, 2.4],
+  [0, -10.5, 2.4],
+  [0, 10.5, 2.4],
+  [-16.5, -8.5, 3],
+  [-16.5, 8.5, 3],
+  [-16.5, 0, 2.6],
+  [16.5, 0, 4],
+];
+const isFree = (x: number, z: number, pad = 0) => KEEP_OUT.every(([cx, cz, r]) => Math.hypot(x - cx, z - cz) > r + pad);
+
+/* -------------------------------------------------------------------------- */
+/* Wires & packets                                                            */
+/* -------------------------------------------------------------------------- */
+
+const wirePath = (start: THREE.Vector3, end: THREE.Vector3) => {
+  const rise = 2.4;
+  const midX = (start.x + end.x) / 2;
+  return new THREE.CatmullRomCurve3(
+    [
+      start.clone(),
+      new THREE.Vector3(start.x, rise, start.z),
+      new THREE.Vector3(midX, rise, start.z),
+      new THREE.Vector3(midX, rise, end.z),
+      new THREE.Vector3(end.x, rise, end.z),
+      end.clone(),
+    ],
+    false,
+    "centripetal",
+    0.05,
   );
 };
 
-// -----------------------------------------------------------------------------
-// GEOMETRY HELPERS
-// -----------------------------------------------------------------------------
+const UP = new THREE.Vector3(0, 1, 0);
 
-const createHardcorePath = (start: Vector3, end: Vector3) => {
-  const points = [];
-  points.push(start.clone());
+function Packet({ curve, offset, speed, animate }: { curve: THREE.CatmullRomCurve3; offset: number; speed: number; animate: boolean }) {
+  const ref = useRef<THREE.Mesh>(null);
+  // Scratch objects reused every frame — no garbage in the render loop
+  const p = useMemo(() => new THREE.Vector3(), []);
+  const tan = useMemo(() => new THREE.Vector3(), []);
+  const q = useMemo(() => new THREE.Quaternion(), []);
 
-  // Industrial angular pathing
-  const riseHeight = 3.5;
-  points.push(new Vector3(start.x, riseHeight, start.z));
-
-  const midX = (start.x + end.x) / 2;
-  points.push(new Vector3(midX, riseHeight, start.z));
-  points.push(new Vector3(midX, riseHeight, end.z));
-
-  points.push(new Vector3(end.x, riseHeight, end.z));
-  points.push(end.clone());
-
-  return new CatmullRomCurve3(points, false, "centripetal", 0.05);
-};
-
-// -----------------------------------------------------------------------------
-// COMPONENTS
-// -----------------------------------------------------------------------------
-
-const DataPacket = ({
-  path,
-  color = COLOR_ACCENT_RED,
-  speed = 1,
-}: {
-  path: CatmullRomCurve3;
-  color: string;
-  speed: number;
-}) => {
-  const meshRef = useRef<THREE.Mesh>(null);
-  const [offset] = useState(Math.random());
-
-  useFrame((state) => {
-    if (!meshRef.current) return;
-    const t = (state.clock.elapsedTime * speed * 0.8 + offset) % 1;
-    const point = path.getPoint(t);
-    const tangent = path.getTangent(t).normalize();
-    const axis = new Vector3(0, 1, 0);
-    const quaternion = new THREE.Quaternion().setFromUnitVectors(axis, tangent);
-    meshRef.current.position.copy(point);
-    meshRef.current.setRotationFromQuaternion(quaternion);
+  useFrame(({ clock }) => {
+    const m = ref.current;
+    if (!m) return;
+    const t = animate ? (clock.elapsedTime * speed * 0.18 + offset) % 1 : offset;
+    curve.getPointAt(t, p);
+    curve.getTangentAt(t, tan);
+    m.position.copy(p);
+    m.quaternion.copy(q.setFromUnitVectors(UP, tan.normalize()));
   });
 
   return (
-    <mesh ref={meshRef}>
-      <boxGeometry args={[0.1, 0.1, 0.4]} />
-      <meshBasicMaterial color={COLOR_ACCENT_WHITE} toneMapped={false} />
-      <pointLight distance={3} decay={2} color={color} intensity={5} />
+    <mesh ref={ref}>
+      <boxGeometry args={[0.12, 0.5, 0.12]} />
+      <meshBasicMaterial color={RED} toneMapped={false} />
     </mesh>
   );
-};
+}
 
-const WireBundle = ({
-  start,
-  end,
-  active,
-  color,
-}: {
-  start: Vector3;
-  end: Vector3;
-  active: boolean;
-  color: string;
-}) => {
-  const curve = useMemo(() => createHardcorePath(start, end), [start, end]);
+function Wire({ start, end, active, highlighted, animate }: { start: THREE.Vector3; end: THREE.Vector3; active: boolean; highlighted: boolean; animate: boolean }) {
+  const curve = useMemo(() => wirePath(start, end), [start, end]);
+  const sheath = useMemo(() => new THREE.TubeGeometry(curve, 48, 0.085, 6, false), [curve]);
+  const core = useMemo(() => new THREE.TubeGeometry(curve, 48, 0.035, 5, false), [curve]);
+  useEffect(() => () => (sheath.dispose(), core.dispose()), [sheath, core]);
 
   return (
     <group>
-      {/* Outer Sheath */}
-      <mesh castShadow receiveShadow>
-        <tubeGeometry args={[curve, 64, 0.08, 6, false]} />
-        <meshStandardMaterial
-          color={COLOR_WIRE_IDLE}
-          roughness={0.4}
-          metalness={0.6}
-        />
-        {/* Accent Line on wires? Maybe too expensive. skipping for perf */}
+      <mesh geometry={sheath}>
+        <meshStandardMaterial color="#2b2726" roughness={0.45} metalness={0.6} />
       </mesh>
-
-      {/* Inner Core */}
-      <mesh>
-        <tubeGeometry args={[curve, 64, 0.03, 6, false]} />
+      <mesh geometry={core}>
         <meshBasicMaterial
-          color={active ? COLOR_ACCENT_WHITE : "#222"}
+          color={highlighted ? RED : active ? INK : "#3a3434"}
           transparent
-          opacity={active ? 1 : 0.2}
-          toneMapped={false}
+          opacity={highlighted ? 1 : active ? 0.55 : 0.35}
+          toneMapped={!highlighted}
         />
       </mesh>
-
       {active && (
-        <DataPacket path={curve} color={COLOR_ACCENT_RED} speed={1.2} />
+        <>
+          <Packet curve={curve} offset={0.1} speed={1} animate={animate} />
+          <Packet curve={curve} offset={0.6} speed={1} animate={animate} />
+        </>
       )}
     </group>
   );
-};
+}
 
-// -----------------------------------------------------------------------------
-// INSTANCED COMPONENTS (The "Lots of stuff")
-// -----------------------------------------------------------------------------
+/* -------------------------------------------------------------------------- */
+/* Instanced hardware                                                         */
+/* -------------------------------------------------------------------------- */
 
-// Capacitors: Small cylinders, clustered
-const InstancedCapacitors = () => {
-  const data = useMemo(() => {
-    const items = [];
-    // Cluster 1: Top Left VRM
-    for (let i = 0; i < 40; i++) {
-      items.push({
-        pos: [-8 - (i % 5) * 0.5, 0.2, -6 - Math.floor(i / 5) * 0.5],
-        scale: 1,
-      });
+function Components({ compact }: { compact: boolean }) {
+  const { caps, resistors, chips } = useMemo(() => {
+    const rnd = seeded(7);
+    const caps: [number, number, number][] = [];
+    const resistors: [number, number, number][] = [];
+    const chips: [number, number, number][] = [];
+
+    // Capacitor banks beside the socket (VRM look), then a scatter
+    for (let i = 0; i < 24; i++) {
+      caps.push([-5.6 - (i % 3) * 0.55, 0.2, -3.3 + Math.floor(i / 3) * 0.95]);
+      caps.push([5.6 + (i % 3) * 0.55, 0.2, -3.3 + Math.floor(i / 3) * 0.95]);
     }
-    // Cluster 2: Top Right VRM
-    for (let i = 0; i < 40; i++) {
-      items.push({
-        pos: [8 + (i % 5) * 0.5, 0.2, -6 - Math.floor(i / 5) * 0.5],
-        scale: 1,
-      });
+    while (caps.length < (compact ? 64 : 90)) {
+      const x = (rnd() - 0.5) * 36;
+      const z = (rnd() - 0.5) * 24;
+      if (isFree(x, z, 0.4)) caps.push([x, 0.2, z]);
     }
-    // Scattered
-    for (let i = 0; i < 50; i++) {
-      items.push({
-        pos: [(Math.random() - 0.5) * 30, 0.2, 10 + (Math.random() - 0.5) * 4],
-        scale: 0.8 + Math.random() * 0.4,
-      });
+    while (resistors.length < (compact ? 90 : 220)) {
+      const x = (rnd() - 0.5) * 37;
+      const z = (rnd() - 0.5) * 25;
+      if (isFree(x, z)) resistors.push([x, 0.05, z]);
     }
-    return items;
-  }, []);
+    while (chips.length < (compact ? 14 : 26)) {
+      const x = (rnd() - 0.5) * 34;
+      const z = (rnd() - 0.5) * 23;
+      if (isFree(x, z, 1)) chips.push([x, 0.1, z]);
+    }
+    return { caps, resistors, chips };
+  }, [compact]);
+
+  const rnd = useMemo(() => seeded(11), []);
+  const rot = useMemo(() => resistors.map(() => (rnd() > 0.5 ? 0 : Math.PI / 2)), [resistors, rnd]);
+  const chipScale = useMemo(() => chips.map(() => 0.55 + rnd() * 0.8), [chips, rnd]);
 
   return (
-    <Instances range={data.length}>
-      <cylinderGeometry args={[0.15, 0.15, 0.4, 8]} />
-      <meshStandardMaterial color="#333" metalness={0.8} roughness={0.2} />
-      {data.map((d, i) => (
-        <Instance
-          key={i}
-          position={d.pos as any}
-          scale={[d.scale, d.scale, d.scale]}
-        />
-      ))}
-    </Instances>
-  );
-};
-
-// Resistors: Tiny rectangular blocks
-const InstancedResistors = () => {
-  const data = useMemo(() => {
-    const items = [];
-    for (let i = 0; i < 300; i++) {
-      // Avoid center
-      let x = (Math.random() - 0.5) * 35;
-      let z = (Math.random() - 0.5) * 20;
-      if (Math.abs(x) < 6 && Math.abs(z) < 6) continue;
-
-      items.push({
-        pos: [x, 0.05, z],
-        rot: [0, Math.random() > 0.5 ? 0 : Math.PI / 2, 0],
-      });
-    }
-    return items;
-  }, []);
-
-  return (
-    <Instances range={data.length}>
-      <boxGeometry args={[0.2, 0.1, 0.1]} />
-      <meshStandardMaterial color="#111" metalness={0.5} roughness={0.5} />
-      {data.map((d, i) => (
-        <Instance key={i} position={d.pos as any} rotation={d.rot as any} />
-      ))}
-    </Instances>
-  );
-};
-
-// Generic Chips: Small black squares
-const InstancedChips = () => {
-  const data = useMemo(() => {
-    const items = [];
-    for (let i = 0; i < 60; i++) {
-      let x = (Math.random() - 0.5) * 36;
-      let z = (Math.random() - 0.5) * 24;
-      if (Math.abs(x) < 8 && Math.abs(z) < 8) continue;
-
-      items.push({
-        pos: [x, 0.1, z],
-        scale: 0.5 + Math.random(),
-      });
-    }
-    return items;
-  }, []);
-
-  return (
-    <Instances range={data.length}>
-      <boxGeometry args={[1, 0.2, 1]} />
-      <meshStandardMaterial color="#080808" metalness={0.4} roughness={0.4} />
-      {data.map((d, i) => (
-        <Instance
-          key={i}
-          position={d.pos as any}
-          scale={[d.scale, 1, d.scale]}
-        />
-      ))}
-    </Instances>
-  );
-};
-
-// RAM Stick Bank
-const RAMBank = ({ position }: { position: Vector3 }) => {
-  return (
-    <group position={position}>
-      {[-1.5, -0.5, 0.5, 1.5].map((offset, i) => (
-        <group key={i} position={[offset * 0.6, 0.8, 0]}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[0.2, 1.6, 6]} />
-            <meshStandardMaterial
-              color="#222"
-              metalness={0.7}
-              roughness={0.3}
-            />
-            <Edges color={BORDER_COLOR} threshold={20} />
-          </mesh>
-          {/* Gold Contacts */}
-          <mesh position={[0, -0.7, 0]}>
-            <boxGeometry args={[0.22, 0.2, 5.8]} />
-            <meshStandardMaterial
-              color="#D4AF37"
-              metalness={1}
-              roughness={0.2}
-            />
-          </mesh>
-          {/* Red Accent on top */}
-          <mesh position={[0, 0.82, 0]}>
-            <boxGeometry args={[0.22, 0.05, 6]} />
-            <meshStandardMaterial color={COLOR_ACCENT_RED} />
-          </mesh>
-          {/* Chips on stick */}
-          {[-2, -1, 0, 1, 2].map((z, j) => (
-            <mesh key={j} position={[0.12, 0, z]}>
-              <boxGeometry args={[0.05, 0.8, 0.8]} />
-              <meshStandardMaterial color="#111" />
-              <Edges color="#333" />
-            </mesh>
-          ))}
-        </group>
-      ))}
-    </group>
-  );
-};
-
-// Cooling Fan
-const CoolingFan = ({ position }: { position: Vector3 }) => {
-  const bladesRef = useRef<THREE.Group>(null);
-  useFrame((state, delta) => {
-    if (bladesRef.current) bladesRef.current.rotation.y += delta * 10;
-  });
-
-  return (
-    <group position={position}>
-      {/* Housing */}
-      <mesh position={[0, 0.5, 0]} castShadow>
-        <cylinderGeometry args={[2.2, 2.2, 1, 32]} />
-        <meshStandardMaterial color="#111" metalness={0.6} roughness={0.5} />
-        <Edges color={BORDER_COLOR} threshold={30} />
-      </mesh>
-      <mesh position={[0, 0.5, 0]}>
-        <cylinderGeometry args={[2, 2, 1.1, 32]} />
-        <meshStandardMaterial color="#000" />
-      </mesh>
-      {/* Blades */}
-      <group ref={bladesRef} position={[0, 0.5, 0]}>
-        <mesh>
-          <cylinderGeometry args={[0.5, 0.5, 0.8, 16]} />
-          <meshStandardMaterial color="#333" />
-        </mesh>
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-          <mesh
-            key={i}
-            rotation={[0, i * ((Math.PI * 2) / 7), 0]}
-            position={[0, 0, 0]}
-          >
-            <boxGeometry args={[0.1, 0.8, 1.8]} />
-            <meshStandardMaterial
-              color="#888"
-              metalness={0.8}
-              roughness={0.2}
-            />
-          </mesh>
+    <>
+      <Instances limit={caps.length}>
+        <cylinderGeometry args={[0.16, 0.16, 0.42, 10]} />
+        <meshStandardMaterial color="#3b3634" metalness={0.85} roughness={0.25} />
+        {caps.map((p, i) => (
+          <Instance key={i} position={p} />
         ))}
+      </Instances>
+      <Instances limit={resistors.length}>
+        <boxGeometry args={[0.22, 0.09, 0.1]} />
+        <meshStandardMaterial color="#1d1a19" metalness={0.4} roughness={0.6} />
+        {resistors.map((p, i) => (
+          <Instance key={i} position={p} rotation={[0, rot[i], 0]} />
+        ))}
+      </Instances>
+      <Instances limit={chips.length}>
+        <boxGeometry args={[1, 0.18, 1]} />
+        <meshStandardMaterial color="#0d0b0b" metalness={0.5} roughness={0.35} />
+        {chips.map((p, i) => (
+          <Instance key={i} position={p} scale={[chipScale[i], 1, chipScale[i]]} />
+        ))}
+      </Instances>
+    </>
+  );
+}
+
+function RamBank() {
+  const sticks = [-1.35, -0.45, 0.45, 1.35];
+  return (
+    <group position={[16.5, 0, 0]}>
+      <Instances limit={4}>
+        <boxGeometry args={[0.22, 1.5, 6.4]} />
+        <meshStandardMaterial color="#1e1b1a" metalness={0.7} roughness={0.3} />
+        {sticks.map((x) => (
+          <Instance key={x} position={[x, 0.75, 0]} />
+        ))}
+      </Instances>
+      {/* Red heat-spreader strip on each stick */}
+      <Instances limit={4}>
+        <boxGeometry args={[0.24, 0.06, 6.4]} />
+        <meshBasicMaterial color={RED_DIM} />
+        {sticks.map((x) => (
+          <Instance key={x} position={[x, 1.53, 0]} />
+        ))}
+      </Instances>
+      {/* Memory ICs, 5 per stick, one instanced draw */}
+      <Instances limit={20}>
+        <boxGeometry args={[0.04, 0.7, 0.85]} />
+        <meshStandardMaterial color="#0b0a0a" />
+        {sticks.flatMap((x) => [-2.4, -1.2, 0, 1.2, 2.4].map((z) => <Instance key={`${x}${z}`} position={[x + 0.13, 0.75, z]} />))}
+      </Instances>
+    </group>
+  );
+}
+
+function Fan({ position, animate }: { position: [number, number, number]; animate: boolean }) {
+  const blades = useRef<THREE.Group>(null);
+  useFrame((_, delta) => {
+    if (animate && blades.current) blades.current.rotation.y += delta * 6;
+  });
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.5, 0]}>
+        <cylinderGeometry args={[2.2, 2.2, 1, 40, 1, true]} />
+        <meshStandardMaterial color={METAL} metalness={0.6} roughness={0.45} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[2.2, 40]} />
+        <meshStandardMaterial color="#050404" />
+      </mesh>
+      <group ref={blades} position={[0, 0.55, 0]}>
+        <mesh>
+          <cylinderGeometry args={[0.55, 0.55, 0.7, 20]} />
+          <meshStandardMaterial color="#2a2524" metalness={0.5} roughness={0.4} />
+        </mesh>
+        <Instances limit={7}>
+          <boxGeometry args={[0.08, 0.55, 1.65]} />
+          <meshStandardMaterial color="#6f6866" metalness={0.8} roughness={0.25} />
+          {Array.from({ length: 7 }, (_, i) => {
+            const a = (i / 7) * Math.PI * 2;
+            return <Instance key={i} position={[Math.sin(a) * 1.15, 0, Math.cos(a) * 1.15]} rotation={[0.35, a, 0]} />;
+          })}
+        </Instances>
       </group>
-      {/* Guard Grill */}
-      <mesh position={[0, 1.05, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.6, 2.2, 32]} />
-        <meshStandardMaterial
-          color="#111"
-          side={THREE.DoubleSide}
-          transparent
-          opacity={0.8}
-        />
-        <Edges color="#555" />
+      <mesh position={[0, 1.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[2.05, 2.2, 40]} />
+        <meshBasicMaterial color={RED_DIM} />
       </mesh>
     </group>
   );
-};
+}
 
-// -----------------------------------------------------------------------------
-// MAIN COMPONENT WRAPPERS
-// -----------------------------------------------------------------------------
+function Heatsink() {
+  return (
+    <group position={[-16.5, 0, 0]}>
+      <mesh position={[0, 0.25, 0]}>
+        <boxGeometry args={[2.6, 0.5, 4.6]} />
+        <meshStandardMaterial color="#1a1716" metalness={0.8} roughness={0.35} />
+      </mesh>
+      <Instances limit={12}>
+        <boxGeometry args={[2.5, 0.9, 0.08]} />
+        <meshStandardMaterial color="#2c2726" metalness={0.9} roughness={0.3} />
+        {Array.from({ length: 12 }, (_, i) => (
+          <Instance key={i} position={[0, 0.95, -2.1 + i * 0.38]} />
+        ))}
+      </Instances>
+    </group>
+  );
+}
 
-const ChipModule = ({
+/* -------------------------------------------------------------------------- */
+/* Interactive chips                                                          */
+/* -------------------------------------------------------------------------- */
+
+function Chip({
   module,
+  central,
+  hovered,
+  onHover,
   onNavigate,
-  isHovered,
-  setHovered,
-  isCentral = false,
 }: {
-  module: Module;
-  onNavigate: (s: string) => void;
-  isHovered: boolean;
-  setHovered: (id: string | null) => void;
-  isCentral?: boolean;
-}) => {
-  const meshRef = useRef<THREE.Group>(null);
-  useCursor(isHovered);
+  module: BoardModule;
+  central: boolean;
+  hovered: boolean;
+  onHover: (id: string | null) => void;
+  onNavigate: (screen: string) => void;
+}) {
+  const lift = useRef<THREE.Group>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  useCursor(hovered);
+  // In on-demand mode (paused / reduced motion) request frames until settled
+  useEffect(() => invalidate(), [hovered, invalidate]);
+  const size = central ? 3.2 : 2.1;
+  const pos = useMemo(() => to3D(module.position.x, module.position.y, 0), [module.position.x, module.position.y]);
 
-  useFrame((state, delta) => {
-    if (!meshRef.current) return;
-    const targetScale = isHovered ? 1.05 : 1;
-    meshRef.current.scale.lerp(
-      new Vector3(targetScale, targetScale, targetScale),
-      delta * 5,
-    );
+  // Ease toward the hover state; stop touching the transform once settled
+  useFrame((_, delta) => {
+    const g = lift.current;
+    if (!g) return;
+    const target = hovered ? 0.35 : 0;
+    const d = target - g.position.y;
+    if (Math.abs(d) > 0.001) {
+      g.position.y += d * Math.min(1, delta * 12);
+      invalidate();
+    }
   });
-
-  const baseSize = isCentral ? 3 : 2;
-  const pos = mapPosTo3D(module.position.x, module.position.y);
 
   return (
     <group position={pos}>
-      {/* Bolt Platform */}
-      <mesh position={[0, 0.15, 0]} receiveShadow castShadow>
-        <boxGeometry args={[baseSize + 0.4, 0.3, baseSize + 0.4]} />
-        <meshStandardMaterial color="#1a1a1a" metalness={0.5} roughness={0.7} />
-        <Edges color="#555" />
+      {/* Socket plate */}
+      <mesh position={[0, 0.12, 0]}>
+        <boxGeometry args={[size + 0.5, 0.24, size + 0.5]} />
+        <meshStandardMaterial color="#191615" metalness={0.5} roughness={0.7} />
       </mesh>
 
       <group
-        ref={meshRef}
-        position={[0, 0.5, 0]}
+        ref={lift}
         onClick={(e) => {
           e.stopPropagation();
           onNavigate(module.screen);
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
-          setHovered(module.id);
+          onHover(module.id);
         }}
-        onPointerOut={() => setHovered(null)}
+        onPointerOut={() => onHover(null)}
       >
-        {/* Chip Body */}
-        <mesh castShadow receiveShadow>
-          <boxGeometry args={[baseSize, 0.6, baseSize]} />
-          <meshStandardMaterial
-            color="#111111"
-            roughness={0.1}
-            metalness={0.8}
-            envMapIntensity={2}
-          />
-          {/* ACCENTED BORDER */}
-          <Edges
-            color={isHovered ? COLOR_ACCENT_RED : BORDER_COLOR}
-            threshold={15}
+        <mesh position={[0, 0.55, 0]}>
+          <boxGeometry args={[size, 0.55, size]} />
+          <meshStandardMaterial color="#0f0d0d" roughness={0.18} metalness={0.85} />
+          <Edges color={hovered ? "#ff5a4f" : central ? "#c4302a" : "#5a2a27"} threshold={15} />
+        </mesh>
+        {/* Status LED in the corner */}
+        <mesh position={[size / 2 - 0.28, 0.84, size / 2 - 0.28]}>
+          <boxGeometry args={[0.32, 0.03, 0.32]} />
+          <meshBasicMaterial
+            color={module.status === "processing" ? RED : module.status === "online" ? "#4ade80" : "#57534e"}
+            toneMapped={false}
           />
         </mesh>
+        {central && (
+          <mesh position={[0, 0.84, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.7, 0.82, 48]} />
+            <meshBasicMaterial color={RED} toneMapped={false} />
+          </mesh>
+        )}
 
-        {/* Red Accent Corner */}
-        <mesh position={[baseSize / 2 - 0.2, 0.31, baseSize / 2 - 0.2]}>
-          <boxGeometry args={[0.4, 0.02, 0.4]} />
-          <meshBasicMaterial color={COLOR_ACCENT_RED} />
-        </mesh>
-
-        {/* Label HUD */}
-        <Html
-          position={[0, 2, 0]}
-          center
-          distanceFactor={20}
-          transform
-          sprite
-          style={{ opacity: 1 }}
-        >
-          <div className="flex flex-col items-center">
-            <div
-              className={`px-2 py-1 bg-black/90 border-l-2 ${isHovered ? "border-red-600" : "border-gray-600"}`}
-            >
-              <div
-                className={`text-[10px] font-mono font-bold tracking-widest ${isHovered ? "text-red-500" : "text-gray-400"}`}
-              >
-                {module.label.toUpperCase()}
-              </div>
-            </div>
+        <Html position={[0, 1.9, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
+          <div
+            className={`whitespace-nowrap border-l-2 px-2 py-1 font-mono text-[10px] font-semibold tracking-[0.14em] transition-colors ${
+              hovered ? "border-[#ff3b30] bg-black/90 text-[#ff6a60]" : "border-white/25 bg-black/70 text-white/70"
+            }`}
+          >
+            {module.label.toUpperCase()}
           </div>
         </Html>
       </group>
     </group>
   );
-};
+}
+
+/** Slow idle sway of the whole board; holds still while something is hovered */
+function Sway({ active, children }: { active: boolean; children: React.ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  const t = useRef(0);
+  useFrame((_, delta) => {
+    if (!g.current) return;
+    if (active) t.current += delta;
+    g.current.rotation.y = Math.sin(t.current * 0.18) * 0.22;
+  });
+  return <group ref={g}>{children}</group>;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Camera: fit the whole board to any aspect ratio                            */
+/* -------------------------------------------------------------------------- */
+
+const VIEW_DIR = new THREE.Vector3(0, 33, 27).normalize();
+
+function CameraRig({ compact }: { compact: boolean }) {
+  const size = useThree((s) => s.size);
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    // Read the camera through get() so we mutate the three.js object, not hook state.
+    const cam = get().camera as THREE.PerspectiveCamera;
+    const aspect = size.width / size.height;
+    const vfov = THREE.MathUtils.degToRad(cam.fov);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
+    // Distance so the board (+ margin) fits both horizontally and vertically
+    const fitW = (BOARD_W + 4) / 2 / Math.tan(hfov / 2);
+    const fitH = (BOARD_H * 0.9 + 4) / 2 / Math.tan(vfov / 2);
+    const dist = Math.max(fitW, fitH) * (compact ? 0.92 : 1);
+    cam.position.copy(VIEW_DIR).multiplyScalar(dist);
+    cam.near = 1;
+    cam.far = dist * 3;
+    cam.lookAt(0, 0, 0);
+    cam.updateProjectionMatrix();
+    get().invalidate();
+  }, [get, size.width, size.height, compact]);
+  return null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Scene                                                                      */
+/* -------------------------------------------------------------------------- */
 
 export default function MotherboardScene({
   modules,
   onNavigate,
   hoveredModule,
   setHoveredModule,
+  compact = false,
+  paused = false,
 }: MotherboardSceneProps) {
-  const centralModuleId = "copilot";
-  const centralIsPresent = modules.some((m) => m.id === centralModuleId); // Check if exists
+  const wrap = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  const [tabVisible, setTabVisible] = useState(true);
+  const [reduced, setReduced] = useState(false);
+  const [quality, setQuality] = useState<"high" | "low">(compact ? "low" : "high");
+  const [dpr, setDpr] = useState(compact ? 1.25 : 1.75);
 
-  // Calculate connections
-  const connections = useMemo(() => {
-    // Safe check for central module
-    if (!centralIsPresent) return [];
-    const central = modules.find((m) => m.id === centralModuleId)!;
-    const centralPos = mapPosTo3D(central.position.x, central.position.y);
+  // Pause rendering when off screen / tab hidden; honour reduced motion
+  useEffect(() => {
+    const el = wrap.current;
+    const io = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting), { rootMargin: "80px" });
+    if (el) io.observe(el);
+    const onVis = () => setTabVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVis);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onMq = () => setReduced(mq.matches);
+    onMq();
+    mq.addEventListener("change", onMq);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+      mq.removeEventListener("change", onMq);
+    };
+  }, []);
 
+  const animate = !reduced && !paused;
+  const frameloop = !onScreen || !tabVisible ? "never" : animate ? "always" : "demand";
+
+  const central = modules.find((m) => m.id === CENTRAL_ID);
+  const wires = useMemo(() => {
+    if (!central) return [];
+    const start = to3D(central.position.x, central.position.y);
     return modules
-      .filter((m) => m.id !== centralModuleId)
-      .map((m) => ({
-        id: m.id,
-        start: centralPos,
-        end: mapPosTo3D(m.position.x, m.position.y),
-        status: m.status,
-      }));
-  }, [modules, centralIsPresent]);
+      .filter((m) => m.id !== CENTRAL_ID)
+      .map((m) => ({ id: m.id, start, end: to3D(m.position.x, m.position.y), active: m.status !== "idle" }));
+  }, [modules, central]);
 
   return (
-    <div className="relative w-full h-full min-h-[500px] bg-black overflow-hidden rounded-lg border border-white/5">
-      <Canvas shadows dpr={[1, 1.5]} gl={{ antialias: true }}>
-        <PerspectiveCamera makeDefault position={[0, 35, 30]} fov={30} />
-
-        <color attach="background" args={["#050505"]} />
-        <fog attach="fog" args={["#050505", 25, 80]} />
-
-        {/* Lighting - Stark Industrial Top-Down */}
-        <ambientLight intensity={5} />
-        {/* Main Overhead Light for Reflections */}
-        <directionalLight
-          position={[10, 20, 5]}
-          intensity={0.6}
-          color="#ffffff"
-          castShadow
-          shadow-bias={-0.0001}
+    <div
+      ref={wrap}
+      className="relative h-full w-full overflow-hidden bg-[#0b0909]"
+      // Let the page scroll on touch: the canvas never captures vertical pans
+      style={{ touchAction: compact ? "pan-y" : "none" }}
+    >
+      <Canvas
+        dpr={[1, dpr]}
+        frameloop={frameloop}
+        gl={{ antialias: quality === "high", powerPreference: "high-performance", alpha: false, stencil: false }}
+        camera={{ fov: 30, position: [0, 33, 27] }}
+        onPointerMissed={() => setHoveredModule(null)}
+      >
+        <PerformanceMonitor
+          onDecline={() => {
+            setQuality("low");
+            setDpr(1);
+          }}
         />
-        {/* Side Fill - Red Accent */}
-        <pointLight
-          position={[-20, 10, -20]}
-          intensity={2}
-          color={COLOR_ACCENT_RED}
-          distance={50}
+        <CameraRig compact={compact} />
+        <color attach="background" args={["#0b0909"]} />
+        <fog attach="fog" args={["#0b0909", 40, 110]} />
+
+        <ambientLight intensity={1.4} />
+        <directionalLight position={[10, 24, 8]} intensity={1.6} />
+        <directionalLight position={[-18, 10, -14]} intensity={1.2} color="#ff6b5e" />
+        <hemisphereLight args={["#fff4f2", "#160c0b", 0.5]} />
+
+        <Sway active={animate && !paused && !hoveredModule}>
+        {/* PCB: solder mask + trace grid as one cheap shader plane */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
+          <planeGeometry args={[BOARD_W + 2, BOARD_H + 2]} />
+          <meshStandardMaterial color="#120f0f" roughness={0.55} metalness={0.4} />
+        </mesh>
+        <Grid
+          position={[0, 0, 0]}
+          args={[BOARD_W + 2, BOARD_H + 2]}
+          cellSize={0.5}
+          cellThickness={0.5}
+          cellColor="#2a1514"
+          sectionSize={4}
+          sectionThickness={0.9}
+          sectionColor="#5c1b17"
+          fadeDistance={120}
+          infiniteGrid={false}
         />
-        {/* Side Fill - Cold White */}
-        <pointLight
-          position={[20, 15, 20]}
-          intensity={1}
-          color="#e0f2fe"
-          distance={50}
-        />
 
-        {/* Subtle Dust - White only */}
-        <Sparkles
-          count={50}
-          scale={30}
-          size={2}
-          speed={0.2}
-          opacity={0.3}
-          color="#ffffff"
-        />
+        <Components compact={compact} />
+        <RamBank />
+        <Heatsink />
+        <Fan position={[-16.5, 0, -8.5]} animate={animate} />
+        <Fan position={[-16.5, 0, 8.5]} animate={animate} />
 
-        <group>
-          {/* Main Board - Pitch Black Glossy Glassy */}
-          <mesh
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[0, -0.1, 0]}
-            receiveShadow
-          >
-            <planeGeometry args={[100, 100]} />
-            <MeshReflectorMaterial
-              blur={[400, 100]}
-              resolution={1024}
-              mixBlur={1}
-              mixStrength={60}
-              roughness={0.15} // Glassy
-              depthScale={1}
-              minDepthThreshold={0.5}
-              maxDepthThreshold={1.2}
-              color="#080808" // Slightly lighter than pure black to catch reflections
-              metalness={0.9}
-              mirror={0}
-            />
-            {/* Edge of board */}
-            <Edges color="#333" threshold={1} />
-          </mesh>
-
-          {/* Massive Component Fields */}
-          <InstancedCapacitors />
-          <InstancedResistors />
-          <InstancedChips />
-
-          {/* Specific Hardware Units */}
-          <RAMBank position={new Vector3(12, 0, 0)} />
-          <CoolingFan position={new Vector3(-12, 0, -8)} />
-          <CoolingFan position={new Vector3(-12, 0, 8)} />
-
-          {/* Heatsink Banks */}
-          <mesh position={[0, 0.5, -8]} castShadow>
-            <boxGeometry args={[10, 1, 3]} />
-            <meshStandardMaterial
-              color="#111"
-              metalness={0.8}
-              roughness={0.4}
-            />
-            <Edges color={BORDER_COLOR} />
-          </mesh>
-          {/* Metal Fins on top */}
-          {Array.from({ length: 20 }).map((_, i) => (
-            <mesh key={i} position={[-4.5 + i * 0.5, 1.2, -8]}>
-              <boxGeometry args={[0.1, 0.8, 2.8]} />
-              <meshStandardMaterial color="#050505" />
+        {/* CPU socket ring around the central module */}
+        {central && (
+          <group>
+            <mesh position={[0, 0.05, 0]}>
+              <cylinderGeometry args={[4.2, 4.4, 0.1, 8]} />
+              <meshStandardMaterial color="#1f1b1a" metalness={0.6} roughness={0.5} />
             </mesh>
-          ))}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.12, 0]}>
+              <ringGeometry args={[3.9, 4.02, 8]} />
+              <meshBasicMaterial color={RED} toneMapped={false} />
+            </mesh>
+          </group>
+        )}
 
-          {/* Cables */}
-          {connections.map((conn) => (
-            <WireBundle
-              key={conn.id}
-              start={conn.start}
-              end={conn.end}
-              active={conn.status !== "idle"}
-              color={COLOR_WIRE_ACTIVE}
-            />
-          ))}
+        {wires.map((w) => (
+          <Wire
+            key={w.id}
+            start={w.start}
+            end={w.end}
+            active={w.active}
+            highlighted={hoveredModule === w.id}
+            animate={animate}
+          />
+        ))}
 
-          {/* Modules */}
-          {modules.map((m) => (
-            <ChipModule
-              key={m.id}
-              module={m}
-              onNavigate={onNavigate}
-              isHovered={hoveredModule === m.id}
-              setHovered={setHoveredModule}
-              isCentral={m.id === centralModuleId}
-            />
-          ))}
+        {modules.map((m) => (
+          <Chip
+            key={m.id}
+            module={m}
+            central={m.id === CENTRAL_ID}
+            hovered={hoveredModule === m.id}
+            onHover={setHoveredModule}
+            onNavigate={onNavigate}
+          />
+        ))}
 
-          {/* Central Socket */}
-          {centralIsPresent && (
-            <group position={[0, 0, 0]}>
-              <mesh position={[0, 0.1, 0]} receiveShadow>
-                <cylinderGeometry args={[4, 4.2, 0.2, 8]} />
-                <meshStandardMaterial color="#333" />
-                <Edges color={BORDER_COLOR} />
-              </mesh>
-              {/* Red data ring */}
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.22, 0]}>
-                <ringGeometry args={[3.8, 3.9, 32]} />
-                <meshBasicMaterial
-                  color={COLOR_ACCENT_RED}
-                  toneMapped={false}
-                />
-              </mesh>
-            </group>
-          )}
-        </group>
+        </Sway>
 
-        <BakeShadows />
         <OrbitControls
-          enableZoom={true}
-          maxDistance={50}
-          minDistance={10}
-          maxPolarAngle={Math.PI / 2.5}
-          minPolarAngle={Math.PI / 6}
-          autoRotate={true}
-          autoRotateSpeed={0.2}
+          makeDefault
+          enablePan={false}
+          enableZoom={false}
+          enableRotate={!compact}
+          enableDamping
+          dampingFactor={0.08}
+          minPolarAngle={Math.PI / 7}
+          maxPolarAngle={Math.PI / 2.6}
+          minAzimuthAngle={-Math.PI / 5}
+          maxAzimuthAngle={Math.PI / 5}
         />
 
-        <EffectComposer enableNormalPass={false}>
-          <Bloom
-            luminanceThreshold={0.5}
-            mipmapBlur
-            intensity={1.5}
-            radius={0.5}
-          />
-          <ChromaticAberration
-            offset={new THREE.Vector2(0.002, 0.002)}
-            radialModulation={false}
-            modulationOffset={0}
-          />
-          <Vignette eskil={false} offset={0.1} darkness={0.9} />
-        </EffectComposer>
+        {quality === "high" && (
+          <EffectComposer multisampling={0}>
+            <Bloom mipmapBlur luminanceThreshold={0.9} intensity={0.9} radius={0.6} />
+            <Vignette offset={0.25} darkness={0.75} />
+          </EffectComposer>
+        )}
       </Canvas>
-
-      {/* Real Minimal HUD */}
-      <div className="absolute bottom-4 right-4 pointer-events-none text-right z-10">
-        <div className="text-red-600 font-mono text-xs font-bold tracking-widest animate-pulse">
-          ● LIVE_FEED
-        </div>
-        <div className="text-white/40 font-mono text-[10px] mt-1">
-          NEXUS_CORE // V.2.1.0
-          <br />
-          MODULES_ONLINE: {modules.filter((m) => m.status === "online").length}/
-          {modules.length}
-        </div>
-      </div>
     </div>
   );
 }

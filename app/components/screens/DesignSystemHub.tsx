@@ -100,13 +100,13 @@ const DesignSystemHub = ({ onNavigate }: DesignSystemHubProps) => {
               <div>
                 <h1
                   className="text-xl text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   DESIGN_SYSTEM
                 </h1>
                 <p
                   className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   DOCUMENTATION_HUB
                 </p>
@@ -117,7 +117,7 @@ const DesignSystemHub = ({ onNavigate }: DesignSystemHubProps) => {
               <Terminal className="w-4 h-4 text-primary" />
               <span
                 className="text-muted-foreground text-xs"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 v0.2.0
               </span>
@@ -144,7 +144,7 @@ const DesignSystemHub = ({ onNavigate }: DesignSystemHubProps) => {
           <div className="terminal-glass p-6 rounded-sm border border-border/20 text-center">
             <div
               className="text-3xl text-foreground mb-2"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
+              style={{ fontFamily: "var(--font-mono)" }}
             >
               50+
             </div>
@@ -153,7 +153,7 @@ const DesignSystemHub = ({ onNavigate }: DesignSystemHubProps) => {
           <div className="terminal-glass p-6 rounded-sm border border-border/20 text-center">
             <div
               className="text-3xl text-foreground mb-2"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
+              style={{ fontFamily: "var(--font-mono)" }}
             >
               20+
             </div>
@@ -162,7 +162,7 @@ const DesignSystemHub = ({ onNavigate }: DesignSystemHubProps) => {
           <div className="terminal-glass p-6 rounded-sm border border-border/20 text-center">
             <div
               className="text-3xl text-foreground mb-2"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
+              style={{ fontFamily: "var(--font-mono)" }}
             >
               100%
             </div>
@@ -171,7 +171,7 @@ const DesignSystemHub = ({ onNavigate }: DesignSystemHubProps) => {
           <div className="terminal-glass p-6 rounded-sm border border-border/20 text-center">
             <div
               className="text-3xl text-foreground mb-2"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
+              style={{ fontFamily: "var(--font-mono)" }}
             >
               MIT
             </div>
@@ -199,7 +199,7 @@ const DesignSystemHub = ({ onNavigate }: DesignSystemHubProps) => {
                   </div>
                   <span
                     className="text-xs px-2 py-1 bg-secondary border border-border/30 rounded-sm text-muted-foreground"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                    style={{ fontFamily: "var(--font-mono)" }}
                   >
                     {card.tag}
                   </span>
@@ -213,13 +213,13 @@ const DesignSystemHub = ({ onNavigate }: DesignSystemHubProps) => {
                 <div className="flex items-center justify-between pt-4 border-t border-border/20">
                   <span
                     className="text-xs text-muted-foreground"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                    style={{ fontFamily: "var(--font-mono)" }}
                   >
                     Documentation
                   </span>
                   <span
                     className="text-xs text-primary opacity-0 group-hover:opacity-100 transition-opacity"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                    style={{ fontFamily: "var(--font-mono)" }}
                   >
                     OPEN →
                   </span>
@@ -235,7 +235,7 @@ const DesignSystemHub = ({ onNavigate }: DesignSystemHubProps) => {
             <div>
               <h3
                 className="text-sm text-foreground mb-1"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 DESIGN_PHILOSOPHY
               </h3>
@@ -247,10 +247,9 @@ const DesignSystemHub = ({ onNavigate }: DesignSystemHubProps) => {
             <div className="text-right">
               <p
                 className="text-xs text-muted-foreground"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
-                // "Simplicity is the ultimate sophistication." — Leonardo da
-                Vinci
+                {"// “Simplicity is the ultimate sophistication.” — Leonardo da Vinci"}
               </p>
             </div>
           </div>

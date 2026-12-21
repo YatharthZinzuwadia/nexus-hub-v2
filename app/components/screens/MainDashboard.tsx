@@ -1,490 +1,406 @@
+"use client";
+
 /**
- * TODO : Main circuit board change to actual graphic 3d motherboard model.
- * might need 3d libraries and graphics software to create the model.
- * improve animations of the elements.
- *
+ * DASHBOARD — the control center.
+ * Real numbers from Supabase (tasks, projects, storage, activity), the 3D
+ * system map as the hero, an accessible module list that mirrors it, and the
+ * agent launcher.
  */
 
-import { motion } from "motion/react";
-import {
-  Search,
-  Bell,
-  FolderOpen,
-  Cpu,
-  Bot,
-  User,
-  Terminal,
-  Activity,
-  Settings,
-  FolderGit2,
-  Code2,
-  Zap,
-  LogOut,
-  Sun,
-  Moon,
-  CheckSquare,
-  BarChart3,
-  Calendar,
-} from "lucide-react";
-import { useState, useEffect, useRef } from "react";
-import { type LucideIcon } from "lucide-react";
-import ParticleField from "../effects/ParticleField";
-import { createClient } from "@/lib/supabase/client";
-import { useRouter } from "next/navigation";
-import { useThemeStore } from "@/lib/store/theme-store";
-import { useAuthStore } from "@/lib/store/auth-store";
-import { toast } from "sonner";
+import { Component, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import { motion } from "motion/react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bot,
+  CheckSquare,
+  Clock,
+  Cpu,
+  FolderGit2,
+  FolderOpen,
+  HardDrive,
+  Pause,
+  Play,
+  Plus,
+  Sparkles,
+  User,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
+import { useAuthStore } from "@/lib/store/auth-store";
+import { useUIStore } from "@/lib/store/ui-store";
+import { useAgentStore } from "@/lib/agent/store";
+import { WORKFLOWS } from "@/lib/agent/workflows";
+import { getTasks } from "@/lib/api/tasks";
+import { getProjects } from "@/lib/api/projects";
+import { getStorageQuota } from "@/lib/api/files";
+import { getRecentActivity } from "@/lib/api/profile-stats";
+import type { Task } from "@/lib/types/database";
+import type { BoardModule } from "../3d/MotherboardScene";
+import { PageHeader, PRIORITY_STYLE, StatTile, enter, relativeTime } from "../ui/kit";
+import { useIsClient, usePhone } from "@/hooks/useMediaQuery";
 
 const MotherboardScene = dynamic(() => import("../3d/MotherboardScene"), {
   ssr: false,
+  loading: () => <SceneFallback label="Booting system map…" />,
 });
 
 interface MainDashboardProps {
   onNavigate: (screen: string) => void;
 }
 
-interface Module {
-  id: string;
-  icon: LucideIcon;
-  label: string;
-  screen: string;
-  status: "online" | "idle" | "processing";
-  description: string;
-  position: { x: number; y: number };
-}
+/** Board layout (percent of board) and the copy for each module */
+const MODULE_META: Record<string, { icon: LucideIcon; label: string; code: string; x: number; y: number }> = {
+  copilot: { icon: Bot, label: "Co-Pilot", code: "NEURAL_CORE", x: 50, y: 50 },
+  projects: { icon: FolderGit2, label: "Projects", code: "DEV_ARRAY", x: 22.5, y: 25 },
+  tasks: { icon: CheckSquare, label: "Tasks", code: "WORKFLOW", x: 77.5, y: 25 },
+  files: { icon: FolderOpen, label: "Files", code: "STORAGE", x: 22.5, y: 75 },
+  agents: { icon: Workflow, label: "Agents", code: "AUTOPILOT", x: 77.5, y: 75 },
+  profile: { icon: User, label: "Profile", code: "IDENTITY", x: 50, y: 12.5 },
+  design: { icon: Cpu, label: "Design System", code: "TOKENS", x: 50, y: 87.5 },
+};
 
-const MainDashboard = ({ onNavigate }: MainDashboardProps) => {
-  const router = useRouter();
+const fmtBytes = (b: number) => {
+  if (!b) return "0 B";
+  const u = ["B", "KB", "MB", "GB"];
+  const i = Math.min(u.length - 1, Math.floor(Math.log(b) / Math.log(1024)));
+  return `${(b / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`;
+};
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 5 ? "Working late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+};
+
+const NO_RUNS: ReturnType<typeof useAgentStore.getState>["runs"] = [];
+
+export default function MainDashboard({ onNavigate }: MainDashboardProps) {
   const { user } = useAuthStore();
-  const { theme, setTheme } = useThemeStore();
-  const [hoveredModule, setHoveredModule] = useState<string | null>(null);
-  const [time, setTime] = useState(new Date().toLocaleTimeString());
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
-  const containerRef = useRef<HTMLDivElement>(null);
+  const isClient = useIsClient();
+  const openCommand = useUIStore((s) => s.openCommand);
+  const storedRuns = useAgentStore((s) => s.runs);
+  const runs = isClient ? storedRuns : NO_RUNS;
+  const startRun = useAgentStore((s) => s.start);
+  const phone = usePhone();
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [paused, setPaused] = useState(false);
 
-  // Update time
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setTime(new Date().toLocaleTimeString());
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
+  const uid = user?.id;
+  const tasksQ = useQuery({ queryKey: ["tasks", uid], queryFn: () => getTasks(uid!), enabled: !!uid });
+  const projectsQ = useQuery({ queryKey: ["projects", uid], queryFn: () => getProjects(uid!), enabled: !!uid });
+  const storageQ = useQuery({ queryKey: ["storage-quota", uid], queryFn: () => getStorageQuota(uid!), enabled: !!uid });
+  const activityQ = useQuery({ queryKey: ["activity", uid], queryFn: () => getRecentActivity(uid!, 6), enabled: !!uid });
 
-  // Track mouse position
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        setMousePosition({
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top,
-        });
-      }
-    };
+  const tasks = tasksQ.data ?? [];
+  const projects = projectsQ.data ?? [];
+  const loading = !uid || tasksQ.isLoading || projectsQ.isLoading;
 
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, []);
+  /* ---- derived numbers ---------------------------------------------------- */
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const open = tasks.filter((t) => t.status !== "done");
+  const overdue = open.filter((t) => t.due_date && new Date(t.due_date) < today);
+  const inProgress = tasks.filter((t) => t.status === "in-progress");
+  const activeProjects = projects.filter((p) => p.status === "active");
+  const stars = projects.reduce((s, p) => s + (p.stars || 0), 0);
+  const used = storageQ.data?.used_bytes ?? 0;
+  const quota = storageQ.data?.quota_bytes ?? 1;
+  const dueSoon = open
+    .filter((t) => t.due_date)
+    .sort((a, b) => +new Date(a.due_date!) - +new Date(b.due_date!))
+    .slice(0, 5);
 
-  // Logout handler
-  const handleLogout = async () => {
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-      toast.success("Logged out successfully");
-      router.push("/login");
-    } catch (error) {
-      toast.error("Failed to logout");
-    }
+  const agentLive = runs.some((r) => r.status === "running" || r.status === "applying");
+  const modules: BoardModule[] = useMemo(
+    () =>
+      Object.entries(MODULE_META).map(([id, m]) => ({
+        id,
+        label: m.label,
+        screen: id,
+        status: id === "copilot" || (id === "agents" && agentLive) ? "processing" : "online",
+        position: { x: m.x, y: m.y },
+      })),
+    [agentLive],
+  );
+
+  const moduleCount: Record<string, string> = {
+    projects: `${projects.length} total`,
+    tasks: `${open.length} open`,
+    files: fmtBytes(used),
+    agents: runs[0] ? `last run ${relativeTime(new Date(runs[0].startedAt).toISOString())}` : `${WORKFLOWS.length} ready`,
+    copilot: "chat",
+    profile: "you",
+    design: "type & colour",
   };
 
-  // Theme toggle handler
-  const toggleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark");
-  };
+  const name =
+    (user?.user_metadata?.name as string | undefined)?.split(" ")[0] ||
+    (user?.is_anonymous ? "guest" : user?.email?.split("@")[0]) ||
+    "developer";
 
-  // Modules positioned like components on a motherboard
-  const modules: Module[] = [
-    {
-      id: "files",
-      icon: FolderOpen,
-      label: "File Storage",
-      screen: "files",
-      status: "online",
-      description: "STORAGE_VAULT",
-      position: { x: 15, y: 15 },
-    },
-    {
-      id: "copilot",
-      icon: Bot,
-      label: "AI Co-Pilot",
-      screen: "copilot",
-      status: "processing",
-      description: "NEURAL_CORE",
-      position: { x: 50, y: 50 }, // Central position
-    },
-    {
-      id: "projects",
-      icon: FolderGit2,
-      label: "Projects Hub",
-      screen: "projects",
-      status: "online",
-      description: "DEV_ARRAY",
-      position: { x: 85, y: 18 },
-    },
-    {
-      id: "tasks",
-      icon: CheckSquare,
-      label: "Task Manager",
-      screen: "tasks",
-      status: "online",
-      description: "WORKFLOW_ENGINE",
-      position: { x: 20, y: 45 },
-    },
-    {
-      id: "analytics",
-      icon: BarChart3,
-      label: "Analytics",
-      screen: "analytics",
-      status: "online",
-      description: "DATA_INSIGHTS",
-      position: { x: 50, y: 12 }, // Moved to top
-    },
-    {
-      id: "automation",
-      icon: Zap,
-      label: "Automation",
-      screen: "automation",
-      status: "processing",
-      description: "AUTO_PILOT",
-      position: { x: 80, y: 48 },
-    },
-    {
-      id: "calendar",
-      icon: Calendar,
-      label: "Calendar",
-      screen: "calendar",
-      status: "online",
-      description: "TIME_SYNC",
-      position: { x: 25, y: 75 },
-    },
-    {
-      id: "config",
-      icon: Settings,
-      label: "System Config",
-      screen: "config",
-      status: "idle",
-      description: "CORE_SETTINGS",
-      position: { x: 75, y: 78 },
-    },
-  ];
+  const summary = loading
+    ? "Reading your workspace…"
+    : tasks.length + projects.length === 0
+      ? "Your workspace is empty. Add a project or a task, or ask an agent where to start."
+      : `${open.length} open task${open.length === 1 ? "" : "s"}${
+          overdue.length ? `, ${overdue.length} overdue` : ""
+        }, across ${activeProjects.length} active project${activeProjects.length === 1 ? "" : "s"}.`;
 
-  const quickStats = [
-    { label: "UPTIME", value: "99.9%", icon: Activity },
-    { label: "LATENCY", value: "<12ms", icon: Zap },
-    { label: "MODULES", value: "8/8", icon: Cpu },
-    { label: "STATUS", value: "NOMINAL", icon: Terminal },
-  ];
+  // The page is prerendered, so clock-based text waits for the client.
+  const dateLabel = isClient
+    ? ` · ${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}`
+    : "";
 
   return (
-    <div ref={containerRef} className="relative w-full h-full bg-transparent">
-      {/* Circuit board background */}
-      {/* <CircuitBoard nodeCount={30} animated={true} /> */}
-
-      {/* Interactive particle field */}
-      <div className="absolute inset-0 pointer-events-none z-0">
-        <ParticleField
-          density={70}
-          interactive={true}
-          connectionDistance={200}
-        />
-      </div>
-
-      {/* Grid pattern */}
-      <div className="absolute inset-0 grid-pattern opacity-10 pointer-events-none" />
-
-      {/* Mouse follower effect */}
-      <motion.div
-        className="absolute w-64 h-64 bg-primary rounded-full blur-3xl pointer-events-none z-0"
-        animate={{
-          x: mousePosition.x - 128,
-          y: mousePosition.y - 128,
-        }}
-        transition={{ type: "spring", damping: 30, stiffness: 200 }}
-        style={{ opacity: 0.05 }}
+    <div className="page">
+      <PageHeader
+        eyebrow={`01 · Dashboard${dateLabel}`}
+        title={
+          <>
+            {isClient ? greeting() : "Welcome back"}, <span className="text-signal">{name}</span>
+          </>
+        }
+        description={summary}
+        actions={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => openCommand("new task ")}>
+              <Plus /> New task
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => openCommand()}>
+              <Sparkles /> Ask an agent
+              <span className="kbd hidden border-white/30 bg-white/10 text-current lg:inline-flex">⌘K</span>
+            </button>
+          </>
+        }
       />
 
-      {/* Main content */}
-      <div className="relative z-10 w-full mx-auto pb-8">
-        {/* Welcome section */}
-        <motion.div
-          className="mb-8"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
-            <div>
-              <motion.h2
-                className="text-3xl text-foreground mb-2"
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-              >
-                Welcome Back,{" "}
-                <motion.span
-                  className="text-primary"
-                  animate={{
-                    textShadow: [
-                      "0 0 10px rgba(220, 38, 38, 0.5)",
-                      "0 0 20px rgba(220, 38, 38, 0.8)",
-                      "0 0 10px rgba(220, 38, 38, 0.5)",
-                    ],
-                  }}
-                  transition={{ duration: 2, repeat: Infinity }}
-                >
-                  Developer
-                </motion.span>
-              </motion.h2>
-              <p className="text-muted-foreground">
-                All systems operational. NexusHub initialized.
+      {/* ---- Stat row ---------------------------------------------------- */}
+      <motion.section aria-label="Workspace numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" {...enter(0.05)}>
+        <StatTile label="Open tasks" icon={CheckSquare} value={open.length} hint={overdue.length ? `${overdue.length} overdue` : "none late"} accent={overdue.length > 0} loading={loading} />
+        <StatTile label="In progress" icon={Clock} value={inProgress.length} hint={`of ${tasks.length}`} loading={loading} />
+        <StatTile label="Active projects" icon={FolderGit2} value={activeProjects.length} hint={`★ ${stars.toLocaleString()}`} loading={loading} />
+        <StatTile label="Storage" icon={HardDrive} value={fmtBytes(used)} hint={`${((used / quota) * 100).toFixed(1)}%`} loading={!uid || storageQ.isLoading} />
+      </motion.section>
+
+      {/* ---- System map + module list ----------------------------------- */}
+      <motion.section aria-labelledby="map-title" className="mt-6 grid gap-4 lg:mt-8 xl:grid-cols-12" {...enter(0.1)}>
+        <div className="panel relative overflow-hidden xl:col-span-8">
+          <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent px-4 pb-8 pt-3 sm:px-5">
+            <div className="min-w-0">
+              <h2 id="map-title" className="font-mono text-xs font-semibold tracking-[0.16em] text-white/90">
+                SYSTEM_MAP
+              </h2>
+              <p className="mt-1 truncate text-xs text-white/55">
+                {phone ? "Tap a chip to open it." : "Every chip is a screen. Click to open, drag to tilt."}
               </p>
             </div>
-            <div className="flex items-center gap-4">
-              <motion.div className="relative" whileHover={{ scale: 1.05 }}>
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Search..."
-                  className="w-48 pl-10 pr-4 py-2 bg-secondary/50 border border-border/30 rounded-sm text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary text-sm transition-all"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                />
-              </motion.div>
-              <div className="text-right hidden md:block">
-                <motion.div
-                  className="text-2xl text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  key={time}
-                  initial={{ scale: 1.1 }}
-                  animate={{ scale: 1 }}
-                >
-                  {time}
-                </motion.div>
-                <div
-                  className="text-sm text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                >
-                  {new Date().toLocaleDateString()}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {quickStats.map((stat, i) => {
-              const Icon = stat.icon;
-              return (
-                <motion.div
-                  key={stat.label}
-                  className="terminal-glass p-4 rounded-sm border border-border/20 relative overflow-hidden group hover:border-primary/50 transition-all"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.3 + i * 0.1 }}
-                  whileHover={{ y: -5, scale: 1.02 }}
-                >
-                  <motion.div
-                    className="absolute inset-0 bg-primary opacity-0 group-hover:opacity-10 transition-opacity"
-                    initial={false}
-                  />
-                  <div className="relative z-10">
-                    <div className="flex items-center justify-between mb-2">
-                      <div
-                        className="text-xs text-muted-foreground"
-                        style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                      >
-                        {stat.label}
-                      </div>
-                      <Icon
-                        className="w-4 h-4 text-primary"
-                        strokeWidth={1.5}
-                      />
-                    </div>
-                    <div
-                      className="text-2xl text-foreground"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                    >
-                      {stat.value}
-                    </div>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        </motion.div>
-
-        {/* Motherboard-style module layout - Visual Map */}
-        <motion.div
-          className="mb-8 relative"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-        >
-          <div className="flex items-center justify-between mb-4">
-            <h3
-              className="text-xl text-foreground"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
+            <button
+              type="button"
+              onClick={() => setPaused((p) => !p)}
+              className="btn btn-sm btn-icon shrink-0 border-white/15 bg-black/40 text-white/80 hover:bg-black/60"
+              aria-label={paused ? "Resume motion" : "Pause motion"}
+              aria-pressed={paused}
             >
-              SYSTEM_MAP
-            </h3>
-            <div
-              className="flex items-center space-x-2 text-xs text-muted-foreground"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
-            >
-              <Activity className="w-4 h-4 text-[#22C55E]" />
-              <span>Interactive Navigation Activated</span>
-            </div>
+              {paused ? <Play /> : <Pause />}
+            </button>
           </div>
-
-          {/* Circuit Graphics - Desktop (3D) */}
-          <div className="relative h-[600px] hidden md:block">
-            <MotherboardScene
-              modules={modules}
-              onNavigate={onNavigate}
-              hoveredModule={hoveredModule}
-              setHoveredModule={setHoveredModule}
-            />
+          <div className="h-[clamp(300px,58vw,420px)] sm:h-[clamp(360px,48vw,520px)] xl:h-[clamp(460px,38vw,600px)]">
+            <SceneBoundary>
+              <MotherboardScene
+                modules={modules}
+                onNavigate={onNavigate}
+                hoveredModule={hovered}
+                setHoveredModule={setHovered}
+                compact={phone}
+                paused={paused}
+              />
+            </SceneBoundary>
           </div>
+        </div>
 
-          {/* Quick Links Grid - Mobile */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:hidden">
-            {modules.map((module, index) => {
-              const Icon = module.icon;
+        {/* The accessible twin of the 3D map: same modules, keyboard reachable */}
+        <nav aria-label="Modules" className="panel p-2 xl:col-span-4">
+          <p className="eyebrow px-3 pb-2 pt-3">Modules</p>
+          <ul className="grid gap-0.5 sm:grid-cols-2 xl:grid-cols-1">
+            {modules.map((m) => {
+              const meta = MODULE_META[m.id];
+              const Icon = meta.icon;
+              const active = hovered === m.id;
               return (
-                <motion.button
-                  key={module.id}
-                  onClick={() => onNavigate(module.screen)}
-                  className="relative p-4 terminal-glass rounded-sm border border-border/30 hover:border-primary transition-all text-left group overflow-hidden"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.5 + index * 0.1 }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  <motion.div className="absolute -right-4 -top-4 w-12 h-12 bg-primary rounded-full blur-xl opacity-0 group-hover:opacity-20 transition-opacity" />
-
-                  <div className="flex justify-between items-start mb-3">
-                    <Icon className="w-6 h-6 text-primary" strokeWidth={1.5} />
-                    <div
-                      className={`w-2 h-2 rounded-full ${
-                        module.status === "online"
-                          ? "bg-[#22C55E]"
-                          : module.status === "processing"
-                            ? "bg-[#F59E0B]"
-                            : "bg-[#737373]"
+                <li key={m.id}>
+                  <Link
+                    href={`/${m.screen}`}
+                    onMouseEnter={() => setHovered(m.id)}
+                    onMouseLeave={() => setHovered(null)}
+                    onFocus={() => setHovered(m.id)}
+                    onBlur={() => setHovered(null)}
+                    className={`group flex min-h-[52px] items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2 transition-colors ${
+                      active ? "bg-surface-2" : "hover:bg-surface-2"
+                    }`}
+                  >
+                    <span
+                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-[var(--radius-xs)] border transition-colors ${
+                        active ? "border-signal/40 bg-signal-soft text-signal" : "border-line bg-surface-2 text-ink-2"
                       }`}
+                    >
+                      <Icon className="h-4 w-4" strokeWidth={1.75} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-ink">{meta.label}</span>
+                      <span className="block truncate font-mono text-[11px] text-ink-3">
+                        {meta.code} · {moduleCount[m.id]}
+                      </span>
+                    </span>
+                    <span
+                      className={`status-dot ${m.status === "processing" ? "bg-signal" : "bg-success"}`}
+                      aria-label={m.status}
                     />
-                  </div>
-
-                  <div
-                    className="text-sm text-foreground font-medium mb-1"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    {module.label}
-                  </div>
-                  <div
-                    className="text-[10px] text-muted-foreground"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
-                  >
-                    {module.description}
-                  </div>
-                </motion.button>
+                    <ArrowRight className="h-4 w-4 shrink-0 -translate-x-1 text-ink-3 opacity-0 transition-[opacity,transform] group-hover:translate-x-0 group-hover:opacity-100" />
+                  </Link>
+                </li>
               );
             })}
-          </div>
-        </motion.div>
+          </ul>
+        </nav>
+      </motion.section>
 
-        {/* System log */}
-        <motion.div
-          className="terminal-glass-strong rounded-sm border border-border/30 overflow-hidden"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 1 }}
-        >
-          <div className="px-6 py-4 bg-popover border-b border-border/30 flex items-center justify-between">
-            <h3
-              className="text-sm text-foreground"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
-            >
-              SYSTEM_LOG
-            </h3>
-            <Code2 className="w-4 h-4 text-border" />
+      {/* ---- Agents, due soon, activity ---------------------------------- */}
+      <motion.div className="mt-6 grid grid-cols-1 gap-4 lg:mt-8 lg:grid-cols-2 xl:grid-cols-12 [&>*]:min-w-0" {...enter(0.15)}>
+        <section aria-labelledby="agents-title" className="panel p-5 lg:col-span-2 xl:col-span-5">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h2 id="agents-title" className="text-base font-semibold text-ink">
+                Agents
+              </h2>
+              <p className="mt-0.5 text-sm text-ink-2">They read your data, then ask before changing anything.</p>
+            </div>
+            <Link href="/agents" className="btn btn-ghost btn-sm shrink-0">
+              All runs <ArrowUpRight />
+            </Link>
           </div>
-          <div
-            className="p-6 space-y-3"
-            style={{ fontFamily: "IBM Plex Mono, monospace" }}
-          >
-            {[
-              {
-                time: "14:32:18",
-                action: "Neural processor initialized",
-                status: "success",
-              },
-              {
-                time: "14:31:55",
-                action: "Circuit board mapped successfully",
-                status: "success",
-              },
-              {
-                time: "14:31:42",
-                action: "All modules responding",
-                status: "success",
-              },
-              {
-                time: "14:31:28",
-                action: "Particle field activated",
-                status: "processing",
-              },
-            ].map((log, i) => (
-              <motion.div
-                key={i}
-                className="flex items-start space-x-3 text-sm"
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 1.2 + i * 0.1 }}
-              >
-                <span className="text-muted-foreground w-20 shrink-0">
-                  {log.time}
-                </span>
-                <div
-                  className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                    log.status === "success"
-                      ? "bg-[#22C55E]"
-                      : "bg-[#F59E0B] animate-pulse"
-                  }`}
-                />
-                <span className="text-foreground">{log.action}</span>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {WORKFLOWS.map((w) => {
+              const last = runs.find((r) => r.workflowId === w.id);
+              return (
+                <li key={w.id}>
+                  <button
+                    type="button"
+                    disabled={!uid}
+                    onClick={() => {
+                      if (!uid) return;
+                      onNavigate(`agents?run=${w.id}`);
+                      void startRun(w.id, uid);
+                    }}
+                    className="card-link group flex h-full w-full items-start gap-3 rounded-[var(--radius-sm)] border border-line bg-surface-2/60 p-3 text-left"
+                  >
+                    <w.icon className="mt-0.5 h-4 w-4 shrink-0 text-signal" strokeWidth={1.75} />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-ink">{w.name}</span>
+                      <span className="mt-0.5 block font-mono text-[11px] text-ink-3">
+                        {last ? `${last.status.replace("-", " ")} · ${relativeTime(new Date(last.startedAt).toISOString())}` : w.writes ? "proposes changes" : "read-only"}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-        {/* Footer quote */}
-        <motion.div
-          className="mt-8 text-center"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.5 }}
-        >
-          <p
-            className="text-muted-foreground text-xs"
-            style={{ fontFamily: "IBM Plex Mono, monospace" }}
-          >
-            &quot;The motherboard is the soul of the machine&quot; — Anonymous
-          </p>
-        </motion.div>
+        <section aria-labelledby="due-title" className="panel p-5 xl:col-span-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 id="due-title" className="text-base font-semibold text-ink">
+              Due next
+            </h2>
+            <Link href="/tasks" className="btn btn-ghost btn-sm">
+              Board <ArrowUpRight />
+            </Link>
+          </div>
+          {loading ? (
+            <div className="space-y-2">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="skeleton h-11" />
+              ))}
+            </div>
+          ) : dueSoon.length ? (
+            <ul className="divide-y divide-line">
+              {dueSoon.map((t) => (
+                <DueRow key={t.id} task={t} today={today} />
+              ))}
+            </ul>
+          ) : (
+            <p className="py-6 text-sm text-ink-3">Nothing has a due date yet. Add one with “due fri” in the command bar.</p>
+          )}
+        </section>
+
+        <section aria-labelledby="activity-title" className="panel p-5 xl:col-span-3">
+          <h2 id="activity-title" className="mb-3 text-base font-semibold text-ink">
+            Activity
+          </h2>
+          {activityQ.isLoading || !uid ? (
+            <div className="space-y-2">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="skeleton h-9" />
+              ))}
+            </div>
+          ) : activityQ.data?.length ? (
+            <ol className="relative space-y-3 border-l border-line pl-4">
+              {activityQ.data.map((a, i) => (
+                <li key={i} className="relative">
+                  <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full border border-line-strong bg-surface-1" />
+                  <p className="text-sm text-ink">
+                    {a.action} <span className="text-ink-2">{a.repo}</span>
+                  </p>
+                  <p className="font-mono text-[11px] text-ink-3">{a.time}</p>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="py-6 text-sm text-ink-3">New projects and finished tasks will show up here.</p>
+          )}
+        </section>
+      </motion.div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+
+function DueRow({ task, today }: { task: Task; today: Date }) {
+  const due = new Date(task.due_date!);
+  const days = Math.round((+due - +today) / 86_400_000);
+  const when = days < 0 ? `${-days}d late` : days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days}d`;
+  return (
+    <li className="flex items-center gap-3 py-2.5">
+      <span className={`chip shrink-0 ${PRIORITY_STYLE[task.priority]}`}>{task.priority}</span>
+      <span className="min-w-0 flex-1 truncate text-sm text-ink">{task.title}</span>
+      <span className={`shrink-0 font-mono text-xs ${days < 0 ? "text-signal" : "text-ink-3"}`}>{when}</span>
+    </li>
+  );
+}
+
+/** Still frame shown while the 3D chunk loads, or if WebGL is unavailable */
+function SceneFallback({ label }: { label: string }) {
+  return (
+    <div className="relative grid h-full w-full place-items-center overflow-hidden bg-[#0b0909]">
+      <div className="absolute inset-0 opacity-60 [background-image:linear-gradient(#2a1514_1px,transparent_1px),linear-gradient(90deg,#2a1514_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_at_center,#000_30%,transparent_75%)]" />
+      <div className="relative flex items-center gap-2 font-mono text-xs tracking-[0.14em] text-white/60">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ff3b30]" /> {label}
       </div>
     </div>
   );
-};
+}
 
-export default MainDashboard;
+/** If WebGL fails (old GPU, blocked context) keep the page usable */
+class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? <SceneFallback label="3D map unavailable · use the module list" /> : this.props.children;
+  }
+}

@@ -172,13 +172,13 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
               <div>
                 <h1
                   className="text-xl text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   CO_PILOT
                 </h1>
                 <p
                   className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   AI_ASSISTANT_v0.2.0
                 </p>
@@ -204,7 +204,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                 />
                 <span
                   className="text-muted-foreground text-xs"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   {error
                     ? "AI_ERROR"
@@ -226,7 +226,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                   >
                     <span
                       className="text-xs text-muted-foreground"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                      style={{ fontFamily: "var(--font-mono)" }}
                     >
                       {metric.label}
                     </span>
@@ -240,7 +240,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                     </div>
                     <span
                       className="text-xs text-muted-foreground w-8"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                      style={{ fontFamily: "var(--font-mono)" }}
                     >
                       {Math.floor(metric.value)}%
                     </span>
@@ -279,13 +279,13 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                   <div>
                     <div
                       className="text-xs text-muted-foreground"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                      style={{ fontFamily: "var(--font-mono)" }}
                     >
                       {cap.label}
                     </div>
                     <div
                       className="text-sm text-foreground"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                      style={{ fontFamily: "var(--font-mono)" }}
                     >
                       {cap.value}
                     </div>
@@ -334,7 +334,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                       </motion.div>
                       <span
                         className="text-xs text-muted-foreground"
-                        style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                        style={{ fontFamily: "var(--font-mono)" }}
                       >
                         NexusAI
                       </span>
@@ -348,7 +348,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                       />
                       <span
                         className="text-xs text-muted-foreground"
-                        style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                        style={{ fontFamily: "var(--font-mono)" }}
                       >
                         Developer
                       </span>
@@ -357,14 +357,14 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                   {message.role === "system" && (
                     <span
                       className="text-xs text-muted-foreground"
-                      style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                      style={{ fontFamily: "var(--font-mono)" }}
                     >
                       SYSTEM
                     </span>
                   )}
                   <span
                     className="text-xs text-muted-foreground"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                    style={{ fontFamily: "var(--font-mono)" }}
                   >
                     {new Date(message.timestamp).toLocaleTimeString()}
                   </span>
@@ -395,7 +395,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                     style={{
                       fontFamily:
                         message.role === "system"
-                          ? "IBM Plex Mono, monospace"
+                          ? "var(--font-mono)"
                           : "inherit",
                     }}
                   >
@@ -440,7 +440,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                       >
                         <Copy className="w-3 h-3" />
                         <span
-                          style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                          style={{ fontFamily: "var(--font-mono)" }}
                         >
                           Copy
                         </span>
@@ -463,7 +463,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                       >
                         <Download className="w-3 h-3" />
                         <span
-                          style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                          style={{ fontFamily: "var(--font-mono)" }}
                         >
                           Export
                         </span>
@@ -487,7 +487,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                   <AlertCircle className="w-4 h-4 text-red-500" />
                   <span
                     className="text-xs text-red-500"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                    style={{ fontFamily: "var(--font-mono)" }}
                   >
                     CONNECTION_ERROR
                   </span>
@@ -503,7 +503,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                   whileTap={{ scale: 0.95 }}
                 >
                   <RefreshCw className="w-4 h-4" />
-                  <span style={{ fontFamily: "IBM Plex Mono, monospace" }}>
+                  <span style={{ fontFamily: "var(--font-mono)" }}>
                     Retry Connection
                   </span>
                 </motion.button>
@@ -535,7 +535,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                 placeholder="Ask me anything..."
                 className="w-full px-4 py-3 bg-transparent text-foreground placeholder-muted-foreground focus:outline-none resize-none"
                 style={{
-                  fontFamily: "IBM Plex Mono, monospace",
+                  fontFamily: "var(--font-mono)",
                   fontSize: "14px",
                 }}
                 rows={3}
@@ -568,7 +568,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
             <div className="flex items-center space-x-4">
               <p
                 className="text-xs text-muted-foreground"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 {/* "Any sufficiently advanced AI is indistinguishable from
                 magic." — Clarke's Third Law (adapted) */}
@@ -581,7 +581,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
                   whileTap={{ scale: 0.95 }}
                 >
                   <RefreshCw className="w-3 h-3" />
-                  <span style={{ fontFamily: "IBM Plex Mono, monospace" }}>
+                  <span style={{ fontFamily: "var(--font-mono)" }}>
                     Clear Chat
                   </span>
                 </motion.button>
@@ -589,7 +589,7 @@ const CoPilot = ({ onNavigate }: CoPilotProps) => {
             </div>
             <div
               className="text-xs text-muted-foreground"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
+              style={{ fontFamily: "var(--font-mono)" }}
             >
               {input.length} / 4000
             </div>

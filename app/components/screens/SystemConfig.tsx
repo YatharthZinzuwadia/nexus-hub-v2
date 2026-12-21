@@ -145,13 +145,13 @@ const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
               <div>
                 <h1
                   className="text-xl text-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   SYSTEM_CONFIG
                 </h1>
                 <p
                   className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   CORE_SETTINGS_v0.2.0
                 </p>
@@ -162,7 +162,7 @@ const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
               <Terminal className="w-4 h-4 text-primary" />
               <span
                 className="text-muted-foreground text-xs"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 CONFIG MODE
               </span>
@@ -186,7 +186,7 @@ const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
                   <Icon className="w-5 h-5 text-primary" strokeWidth={1.5} />
                   <h2
                     className="text-sm text-foreground"
-                    style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                    style={{ fontFamily: "var(--font-mono)" }}
                   >
                     {section.title}
                   </h2>
@@ -207,7 +207,7 @@ const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
                           setting.type !== "button" && (
                             <p
                               className="text-xs text-muted-foreground"
-                              style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                              style={{ fontFamily: "var(--font-mono)" }}
                             >
                               Current: {String(setting.value)}
                             </p>
@@ -242,7 +242,7 @@ const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
                         {setting.type === "select" && (
                           <select
                             className="px-4 py-2 bg-secondary border border-border/30 rounded-sm text-foreground text-sm focus:outline-none focus:border-primary"
-                            style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                            style={{ fontFamily: "var(--font-mono)" }}
                             defaultValue={String(setting.value)}
                           >
                             {setting.options?.map((option) => (
@@ -256,7 +256,7 @@ const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
                         {setting.type === "button" && (
                           <button
                             className="px-4 py-2 bg-secondary border border-border/30 rounded-sm text-muted-foreground hover:text-foreground hover:border-primary/50 transition-all text-sm"
-                            style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                            style={{ fontFamily: "var(--font-mono)" }}
                           >
                             {String(setting.value)}
                           </button>
@@ -275,7 +275,7 @@ const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
               <Lock className="w-5 h-5 text-destructive" strokeWidth={1.5} />
               <h2
                 className="text-sm text-destructive"
-                style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                style={{ fontFamily: "var(--font-mono)" }}
               >
                 DANGER_ZONE
               </h2>
@@ -293,7 +293,7 @@ const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
                 </div>
                 <button
                   className="px-4 py-2 bg-transparent border border-destructive text-destructive rounded-sm hover:bg-destructive hover:text-destructive-foreground transition-all text-sm"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   Reset
                 </button>
@@ -310,7 +310,7 @@ const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
                 </div>
                 <button
                   className="px-4 py-2 bg-transparent border border-destructive text-destructive rounded-sm hover:bg-destructive hover:text-destructive-foreground transition-all text-sm"
-                  style={{ fontFamily: "IBM Plex Mono, monospace" }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   Delete
                 </button>
@@ -322,7 +322,7 @@ const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
           <div className="terminal-glass-strong p-6 rounded-sm border border-border/30">
             <div
               className="grid md:grid-cols-3 gap-4 text-sm"
-              style={{ fontFamily: "IBM Plex Mono, monospace" }}
+              style={{ fontFamily: "var(--font-mono)" }}
             >
               <div>
                 <div className="text-muted-foreground mb-1">Version</div>
@@ -339,8 +339,7 @@ const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
             </div>
             <div className="mt-4 pt-4 border-t border-border/30">
               <p className="text-xs text-muted-foreground">
-                // "Programs must be written for people to read, and only
-                incidentally for machines to execute." — Harold Abelson
+                {"// “Programs must be written for people to read, and only incidentally for machines to execute.” — Harold Abelson"}
               </p>
             </div>
           </div>
