@@ -47,7 +47,7 @@ import {
   uploadFile,
 } from "@/lib/api/files";
 import type { File as DBFile } from "@/lib/types/database";
-import { ConfirmDialog, Dialog, EmptyState, Menu, PageHeader, enter, relativeTime } from "../ui/kit";
+import { ConfirmDialog, Dialog, EmptyState, Menu, PageHeader, relativeTime } from "../ui/kit";
 
 interface FilesManagerProps {
   onNavigate: (screen: string) => void;
@@ -100,7 +100,8 @@ function kindOf(file: DBFile): { icon: typeof FileIcon; label: string; tint: str
 /* Screen                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export default function FilesManager({ onNavigate }: FilesManagerProps) {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the route passes onNavigate to every screen
+export default function FilesManager(_props: FilesManagerProps) {
   const { user } = useAuthStore();
   const uid = user?.id;
   const queryClient = useQueryClient();
@@ -108,7 +109,7 @@ export default function FilesManager({ onNavigate }: FilesManagerProps) {
   const [folderId, setFolderId] = useState<string | null>(null);
   const [view, setView] = useState<"grid" | "list">("grid");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SortKey>("name");
+  const [sort] = useState<SortKey>("name");
   const [pending, setPending] = useState<Pending>(null);
   const [nameDraft, setNameDraft] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -334,7 +335,6 @@ export default function FilesManager({ onNavigate }: FilesManagerProps) {
   /* ------------------------------------------------------------- render */
 
   const quota = quotaQuery.data;
-  const usedPct = quota ? Math.min(100, (quota.used_bytes / Math.max(1, quota.quota_bytes)) * 100) : 0;
   const loading = filesQuery.isLoading;
   const busyUpload = uploads.length > 0 && uploads.some((u) => !u.done);
   const here = trail[trail.length - 1];
@@ -361,21 +361,44 @@ export default function FilesManager({ onNavigate }: FilesManagerProps) {
       />
 
       <PageHeader
-        eyebrow="04 · Files"
-        title="Files"
-        description="Assets, exports and docs for your projects. Drop files anywhere on this page to upload."
+        title="FILE_STORAGE"
+        path={
+          quota
+            ? `~/files · ${formatBytes(quota.used_bytes)} of ${formatBytes(quota.quota_bytes)} used · drop files anywhere to upload`
+            : "~/files"
+        }
         actions={
           <>
+            <label className="relative block w-full sm:w-56">
+              <span className="sr-only">Search this folder</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden />
+              <input
+                type="search"
+                className="field h-10 pl-9"
+                placeholder="Search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <div className="segmented shrink-0" role="group" aria-label="Layout">
+              <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")} aria-label="Grid">
+                <LayoutGrid className="h-4 w-4" aria-hidden />
+              </button>
+              <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")} aria-label="List">
+                <List className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-secondary btn-icon"
+              aria-label="New folder"
+              title="New folder"
               onClick={() => {
                 setNameDraft("");
                 setPending({ kind: "new-folder" });
               }}
             >
               <FolderPlus className="h-4 w-4" aria-hidden />
-              New folder
             </button>
             <button
               type="button"
@@ -390,78 +413,8 @@ export default function FilesManager({ onNavigate }: FilesManagerProps) {
         }
       />
 
-      {/* Storage meter + toolbar */}
-      <motion.div {...enter(0.06)} className="mb-5 grid gap-3 lg:grid-cols-[minmax(240px,300px)_1fr]">
-        <div className="panel flex items-center gap-4 p-4">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-md)] border border-line bg-surface-2">
-            <HardDrive className="h-4 w-4 text-ink-2" aria-hidden />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="eyebrow">Storage</span>
-              <span className="font-mono text-xs tabular-nums text-ink-3">
-                {quota ? `${formatBytes(quota.used_bytes)} / ${formatBytes(quota.quota_bytes)}` : "—"}
-              </span>
-            </div>
-            <div
-              className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3"
-              role="meter"
-              aria-label="Storage used"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(usedPct)}
-            >
-              <div
-                className={`h-full rounded-full ${usedPct > 85 ? "bg-signal" : "bg-ink-2"}`}
-                style={{ width: `${Math.max(usedPct, quota?.used_bytes ? 1.5 : 0)}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="panel flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden />
-            <label htmlFor="files-search" className="sr-only">
-              Search this folder
-            </label>
-            <input
-              id="files-search"
-              type="search"
-              className="field pl-9"
-              placeholder={`Search ${here.name.toLowerCase() === "all files" ? "files" : here.name}`}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <label htmlFor="files-sort" className="sr-only">
-              Sort by
-            </label>
-            <select
-              id="files-sort"
-              className="field w-auto min-w-0 flex-1 sm:flex-none"
-              value={sort}
-              onChange={(e) => setSort(e.target.value as SortKey)}
-            >
-              <option value="name">Name</option>
-              <option value="updated">Last changed</option>
-              <option value="size">Size</option>
-            </select>
-            <div className="segmented shrink-0" role="group" aria-label="Layout">
-              <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")} aria-label="Grid">
-                <LayoutGrid className="h-4 w-4" aria-hidden />
-              </button>
-              <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")} aria-label="List">
-                <List className="h-4 w-4" aria-hidden />
-              </button>
-            </div>
-          </div>
-        </div>
-      </motion.div>
-
       {/* Breadcrumb */}
-      <motion.nav {...enter(0.1)} aria-label="Folder path" className="mb-4 -mx-1 overflow-x-auto">
+      <nav aria-label="Folder path" className="mb-4 -mx-1 overflow-x-auto">
         <ol className="flex min-w-max items-center gap-0.5 px-1">
           {trail.map((crumb, i) => {
             const last = i === trail.length - 1;
@@ -487,7 +440,7 @@ export default function FilesManager({ onNavigate }: FilesManagerProps) {
             </li>
           )}
         </ol>
-      </motion.nav>
+      </nav>
 
       {/* Upload progress */}
       <AnimatePresence>
@@ -519,7 +472,7 @@ export default function FilesManager({ onNavigate }: FilesManagerProps) {
       </AnimatePresence>
 
       {/* Content */}
-      <motion.div {...enter(0.12)}>
+      <div>
         {loading ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 3xl:grid-cols-7">
             {Array.from({ length: 8 }).map((_, i) => (
@@ -587,7 +540,7 @@ export default function FilesManager({ onNavigate }: FilesManagerProps) {
             </ul>
           </div>
         )}
-      </motion.div>
+      </div>
 
       {/* Drop overlay */}
       <AnimatePresence>
@@ -712,12 +665,6 @@ export default function FilesManager({ onNavigate }: FilesManagerProps) {
         onConfirm={() => pending?.kind === "delete" && deleteM.mutate(pending.file)}
       />
 
-      {/* Dashboard link for wayfinding on phones, where the header is compact */}
-      <div className="mt-10 flex justify-center md:hidden">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate("dashboard")}>
-          Back to dashboard
-        </button>
-      </div>
     </div>
   );
 }

@@ -33,15 +33,25 @@ still open `/signup`.
 (`surface`, `surface-2`, `line`, `ink`, `ink-2`, `ink-3`), one accent `signal`, radius scale,
 easing tokens and component classes (`.btn`, `.field`, `.panel`, `.chip`, `.segmented`,
 `.eyebrow`, `.title`, `.page`). Fonts are IBM Plex Sans/Mono through `next/font`; use the
-`font-mono` class or `var(--font-mono)`, never the literal family name. Grid children get
+`font-mono` class or `var(--font-mono)`, never the literal family name. The font variables are
+set on `<html>` (not `<body>`), because the theme tokens that read them are declared on `:root`.
+Page titles are terminal names (`PROJECT_REPOSITORY`, `TASK_MANAGER`) set with `PageHeader`,
+which plays a one-time decrypt on first visit per session (`DecryptText`). Grid children get
 `min-width: 0` globally so long names truncate instead of widening the page.
 
 **Shared UI kit.** `app/components/ui/kit.tsx`: `PageHeader`, `StatTile`, `EmptyState`,
 `Dialog` (centred modal, draggable bottom sheet on phones, focus trap), `Menu`,
 `ConfirmDialog`, `relativeTime`. Use these instead of one-off modals or `window.confirm`.
 
-**Shell.** Wide sidebar from `xl`, icon rail from `md`, top bar + bottom tab bar on phones with a
-"More" sheet. Safe-area insets, 44px touch targets and `dvh` units throughout.
+**Shell.** The original floating "neural link" rail from `md` up: an 80px icon rail that expands
+to 248px over the page on hover or keyboard focus, with the original nav order (Dashboard, Files,
+Co-Pilot, Projects, Tasks, Automation, Profile, Design System). Phones get a top bar and a bottom
+tab bar with a "More" sheet. Safe-area insets, 44px touch targets and `dvh` units throughout.
+
+**Agent swarm build.** `app/components/effects/AgentSwarm.tsx`: on the first dashboard visit of a
+session, ~1,200 agents pour out of the logo and spring onto the outlines of every element marked
+`data-swarm`, then the real page fades in under them. It runs once per session, is skipped under
+reduced motion, and any key, tap or resize finishes it at once.
 
 **Agents (agentic workflow).** `lib/agent/workflows.ts` defines deterministic agents (Triage my
 board, Plan my week, Audit my projects, Storage report). Each runs read steps against `lib/api`,
@@ -54,10 +64,14 @@ command bar (`app/components/agent/CommandBar.tsx`) parses intents such as
 seeds three projects and ten tasks. Requires **Authentication › Sign In / Providers › Allow
 anonymous sign-ins** in the Supabase dashboard.
 
-**3D scene.** `MotherboardScene.tsx` renders on demand: it pauses off-screen, on hidden tabs, under
-reduced motion and with the pause button; instanced parts, no shadows or reflector; quality and
-pixel ratio drop through `PerformanceMonitor`; the camera fits the board to any aspect ratio, and
-phones get a compact, non-orbiting view that never traps page scroll.
+**3D scene.** `MotherboardScene.tsx` keeps the original look in full: reflective floor, shadows,
+a light on every data packet, bloom, chromatic aberration, vignette, sparkles and the original
+module layout. Optimizations never change the picture: it stops rendering off-screen and on hidden
+tabs, renders on demand under reduced motion or when paused, allocates nothing per frame, seeds the
+board parts so they never reshuffle, and lets `PerformanceMonitor` change only the pixel ratio.
+Hovering a module heats its wire red, speeds its packet and moves a light over it. On narrow
+screens the camera pulls back to fit the modules and the fog moves back with it, and phones get a
+non-orbiting view that never traps page scroll.
 
 **Data.** Screens share react-query keys (`["tasks", uid]`, `["projects", uid]`,
 `["files", uid, folderId]`, `["storage-quota", uid]`, `["profile", uid]`) so every screen agrees.

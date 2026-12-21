@@ -7,14 +7,13 @@
  * the user approves).
  */
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
-  ArrowUpRight,
   Check,
   CircleDot,
   Info,
@@ -34,13 +33,13 @@ interface AgentsScreenProps {
   onNavigate: (screen: string) => void;
 }
 
-const STATUS_COPY: Record<RunStatus, { label: string; cls: string }> = {
-  running: { label: "Running", cls: "text-signal border-signal/30 bg-signal-soft" },
-  applying: { label: "Applying", cls: "text-signal border-signal/30 bg-signal-soft" },
-  "awaiting-approval": { label: "Needs your OK", cls: "text-[var(--warning)] border-[color-mix(in_oklch,var(--warning)_35%,transparent)] bg-[color-mix(in_oklch,var(--warning)_10%,transparent)]" },
-  done: { label: "Done", cls: "text-[var(--success)] border-[color-mix(in_oklch,var(--success)_35%,transparent)] bg-[color-mix(in_oklch,var(--success)_10%,transparent)]" },
-  failed: { label: "Failed", cls: "text-signal border-signal/30 bg-signal-soft" },
-  discarded: { label: "Discarded", cls: "text-ink-3 border-line bg-surface-2" },
+const STATUS_COPY: Record<RunStatus, { label: string; cls: string; dot: string }> = {
+  running: { label: "Running", cls: "text-signal border-signal/30 bg-signal-soft", dot: "bg-signal animate-pulse" },
+  applying: { label: "Applying", cls: "text-signal border-signal/30 bg-signal-soft", dot: "bg-signal animate-pulse" },
+  "awaiting-approval": { label: "Needs your OK", cls: "text-[var(--warning)] border-[color-mix(in_oklch,var(--warning)_35%,transparent)] bg-[color-mix(in_oklch,var(--warning)_10%,transparent)]", dot: "bg-[var(--warning)]" },
+  done: { label: "Done", cls: "text-[var(--success)] border-[color-mix(in_oklch,var(--success)_35%,transparent)] bg-[color-mix(in_oklch,var(--success)_10%,transparent)]", dot: "bg-[var(--success)]" },
+  failed: { label: "Failed", cls: "text-signal border-signal/30 bg-signal-soft", dot: "bg-signal" },
+  discarded: { label: "Discarded", cls: "text-ink-3 border-line bg-surface-2", dot: "bg-ink-3" },
 };
 
 export default function AgentsScreen(props: AgentsScreenProps) {
@@ -79,11 +78,7 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
 
   return (
     <div className="page">
-      <PageHeader
-        eyebrow="05 · Agents"
-        title="Agents"
-        description="Small agents that read your workspace, explain what they found, and change nothing until you approve it."
-      />
+      <PageHeader title="AUTOMATION" path="~/agents · they read, propose, and wait for your OK before writing" />
 
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
         {/* On phones a live run comes first; with no run, the agent list does. */}
@@ -96,30 +91,27 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
         </motion.section>
 
         <motion.div className={`${active ? "order-2" : "order-1"} space-y-4 lg:order-1 lg:col-span-5 xl:col-span-4`} {...enter(0.1)}>
-          <section aria-labelledby="agents-list" className="panel p-2">
-            <h2 id="agents-list" className="eyebrow px-3 pb-2 pt-3">
+          <section aria-labelledby="agents-list" className="panel p-1.5">
+            <h2 id="agents-list" className="px-3 pb-1.5 pt-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
               Agents
             </h2>
-            <ul className="space-y-1">
+            <ul>
               {WORKFLOWS.map((w) => {
                 const live = runs.find((r) => r.workflowId === w.id && (r.status === "running" || r.status === "applying"));
                 return (
                   <li key={w.id}>
-                    <div className="group flex items-start gap-3 rounded-[var(--radius-sm)] p-3 transition-colors hover:bg-surface-2">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--radius-sm)] border border-line bg-surface-2 text-signal">
-                        <w.icon className="h-4 w-4" strokeWidth={1.75} />
-                      </span>
+                    <div className="flex items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2.5 transition-colors hover:bg-surface-2">
+                      <w.icon className="h-4 w-4 shrink-0 text-signal" strokeWidth={1.75} aria-hidden />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-ink">{w.name}</p>
-                        <p className="mt-0.5 text-[13px] leading-snug text-ink-2">{w.blurb}</p>
-                        <p className="mt-1.5 font-mono text-[11px] text-ink-3">
-                          {w.plan.length} steps · {w.writes ? "asks before writing" : "read-only"}
+                        <p className="truncate text-sm font-medium text-ink">{w.name}</p>
+                        <p className="truncate text-[13px] text-ink-3" title={w.blurb}>
+                          {w.blurb}
                         </p>
                       </div>
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm shrink-0"
-                        disabled={!user}
+                        disabled={!user || !!live}
                         onClick={() => user && start(w.id, user.id)}
                         aria-label={`Run ${w.name}`}
                       >
@@ -133,22 +125,18 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
             </ul>
           </section>
 
-          <section aria-labelledby="history" className="panel p-2">
-            <div className="flex items-center justify-between px-3 pb-2 pt-3">
-              <h2 id="history" className="eyebrow">
-                History
-              </h2>
-              {runs.length > 0 && (
-                <button type="button" className="btn btn-ghost btn-sm -my-1" onClick={clear}>
-                  <Trash2 /> Clear
+          {runs.length > 0 && (
+            <section aria-labelledby="history" className="panel p-1.5">
+              <div className="flex items-center justify-between px-3 pb-1 pt-2.5">
+                <h2 id="history" className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
+                  Recent runs
+                </h2>
+                <button type="button" className="btn btn-ghost btn-sm -my-1" onClick={clear} aria-label="Clear run history">
+                  <Trash2 />
                 </button>
-              )}
-            </div>
-            {runs.length === 0 ? (
-              <p className="px-3 pb-4 text-sm text-ink-3">No runs yet. Start one above or press ⌘K.</p>
-            ) : (
-              <ul className="space-y-0.5">
-                {runs.map((r) => {
+              </div>
+              <ul>
+                {runs.slice(0, 6).map((r) => {
                   const wf = getWorkflow(r.workflowId)!;
                   const s = STATUS_COPY[r.status];
                   return (
@@ -161,10 +149,10 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
                           r.id === activeRunId ? "bg-surface-3" : "hover:bg-surface-2"
                         }`}
                       >
-                        <wf.icon className="h-4 w-4 shrink-0 text-ink-3" />
+                        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${s.dot}`} aria-hidden />
                         <span className="min-w-0 flex-1 truncate text-sm text-ink">{wf.name}</span>
-                        <span className={`chip ${s.cls}`}>{s.label}</span>
-                        <span className="w-12 shrink-0 text-right font-mono text-[11px] text-ink-3">
+                        <span className="sr-only">{s.label}</span>
+                        <span className="shrink-0 font-mono text-[11px] text-ink-3">
                           {relativeTime(new Date(r.startedAt).toISOString())}
                         </span>
                       </button>
@@ -172,8 +160,8 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
                   );
                 })}
               </ul>
-            )}
-          </section>
+            </section>
+          )}
         </motion.div>
       </div>
     </div>
@@ -423,45 +411,28 @@ function useElapsed(run: AgentRun) {
 /* -------------------------------------------------------------------------- */
 
 function HowItWorks() {
-  const steps = useMemo(
-    () => [
-      { k: "Read", d: "Calls the same APIs as the app: tasks, projects, files." },
-      { k: "Reason", d: "Checks dates, staleness and gaps against rules you can read." },
-      { k: "Propose", d: "Drafts edits and new tasks, each with its reason." },
-      { k: "You approve", d: "Untick anything you disagree with." },
-      { k: "Apply", d: "Writes only what you kept, one logged step at a time." },
-    ],
-    [],
-  );
+  const steps = ["READ", "REASON", "PROPOSE", "YOU_APPROVE", "APPLY"];
   return (
     <div className="panel-raised p-5 sm:p-8">
-      <p className="eyebrow mb-2">How every agent works</p>
-      <h2 className="text-lg font-semibold text-ink sm:text-xl">Read, reason, propose. You stay in charge of writes.</h2>
-      <ol className="relative mt-6 grid gap-0 sm:mt-8 sm:grid-cols-5 sm:gap-3">
-        {/* Connector with a pulse travelling along it */}
-        <span aria-hidden className="absolute left-[15px] top-4 bottom-4 w-px overflow-hidden bg-line sm:left-4 sm:right-4 sm:top-[15px] sm:bottom-auto sm:h-px sm:w-auto">
+      <h2 className="text-lg font-semibold text-ink sm:text-xl">Pick an agent to start a run.</h2>
+      <p className="mt-1.5 max-w-[52ch] text-sm text-ink-2">
+        Agents only read until you approve. Nothing is written without your OK.
+      </p>
+      {/* The loop every agent follows, with one pulse travelling along it */}
+      <ol className="relative mt-8 flex flex-col gap-3 font-mono text-[11px] tracking-[0.08em] sm:flex-row sm:items-center sm:gap-0">
+        <span aria-hidden className="absolute left-[3px] top-1 bottom-1 w-px overflow-hidden bg-line sm:inset-x-0 sm:top-1/2 sm:bottom-auto sm:h-px sm:w-auto">
           <span className="absolute inset-x-0 top-0 h-1/4 bg-signal sm:hidden [animation:travel_3s_var(--ease-in-out)_infinite]" />
           <span className="absolute inset-y-0 hidden w-1/5 bg-signal sm:block [animation:slide-x_3s_var(--ease-in-out)_infinite]" />
         </span>
-        {steps.map((s, i) => (
-          <li key={s.k} className="relative flex gap-4 pb-6 last:pb-0 sm:block sm:pb-0">
-            <span
-              className={`relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full border font-mono text-xs ${
-                i === 3 ? "border-signal bg-signal text-signal-ink" : "border-line-strong bg-surface-1 text-ink-2"
-              }`}
-            >
-              {i + 1}
-            </span>
-            <div className="sm:mt-4">
-              <p className="text-sm font-medium text-ink">{s.k}</p>
-              <p className="mt-1 text-[13px] leading-snug text-ink-3">{s.d}</p>
-            </div>
+        {steps.map((k, i) => (
+          <li key={k} className="relative flex items-center gap-3 sm:flex-1 sm:justify-center">
+            <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${i === 3 ? "bg-signal" : "bg-ink-3"} sm:hidden`} />
+            <span className={`relative bg-[var(--surface-1)] px-2 ${i === 3 ? "text-signal" : "text-ink-2"}`}>{k}</span>
           </li>
         ))}
       </ol>
-      <p className="mt-8 flex items-center gap-2 text-sm text-ink-2">
-        Pick an agent to start, or press <span className="kbd">⌘K</span> and type “what’s overdue”.
-        <ArrowUpRight className="hidden h-4 w-4 lg:block lg:-rotate-90" />
+      <p className="mt-8 text-sm text-ink-3">
+        Or press <span className="kbd">⌘K</span> and type “what’s overdue”.
       </p>
     </div>
   );

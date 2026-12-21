@@ -7,7 +7,6 @@
  */
 
 import { useMemo, useState } from "react";
-import { motion } from "motion/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -15,7 +14,6 @@ import {
   CheckSquare,
   Clock,
   Edit3,
-  ListChecks,
   MoreHorizontal,
   Plus,
   Search,
@@ -26,7 +24,7 @@ import { useAuthStore } from "@/lib/store/auth-store";
 import { createTask, deleteTask, getTasks, updateTask, updateTaskStatus } from "@/lib/api/tasks";
 import type { Task, TaskPriority, TaskStatus } from "@/lib/types/database";
 import { TaskModal, type TaskFormData } from "../ui/TaskModal";
-import { ConfirmDialog, EmptyState, Menu, PageHeader, PRIORITY_STYLE, StatTile, enter } from "../ui/kit";
+import { ConfirmDialog, EmptyState, Menu, PageHeader, PRIORITY_STYLE, StatTile } from "../ui/kit";
 
 interface TaskManagerProps {
   onNavigate: (screen: string) => void;
@@ -47,7 +45,8 @@ const startOfToday = () => {
   return d;
 };
 
-export default function TaskManager({ onNavigate }: TaskManagerProps) {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the route passes onNavigate to every screen
+export default function TaskManager(_props: TaskManagerProps) {
   const { user } = useAuthStore();
   const qc = useQueryClient();
   const key = ["tasks", user?.id];
@@ -140,53 +139,43 @@ export default function TaskManager({ onNavigate }: TaskManagerProps) {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="03 · Tasks"
-        title="Task board"
-        description={
-          isLoading
-            ? "Loading your board…"
-            : `${open.length} open${overdue.length ? `, ${overdue.length} overdue` : ""}. Drag cards between columns or use a card's menu.`
-        }
+        title="TASK_MANAGER"
+        path="workflow_engine · drag cards between columns"
         actions={
           <>
-            <button type="button" className="btn btn-secondary" onClick={() => onNavigate("agents?run=triage")}>
-              <ListChecks /> Triage
+            <label className="relative block w-full sm:w-56">
+              <span className="sr-only">Search tasks</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search or #tag"
+                className="field h-10 pl-9"
+              />
+            </label>
+            <button
+              type="button"
+              className={`btn ${priorityFilter === "focus" ? "btn-primary" : "btn-secondary"}`}
+              aria-pressed={priorityFilter === "focus"}
+              onClick={() => setPriorityFilter((f) => (f === "focus" ? "all" : "focus"))}
+              title="Only high-priority and overdue tasks"
+            >
+              <AlertTriangle /> Focus
             </button>
             <button type="button" className="btn btn-primary" onClick={() => setModal({ mode: "create", task: null })}>
               <Plus /> New task
             </button>
           </>
         }
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <label className="relative block sm:w-72">
-            <span className="sr-only">Search tasks</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search title or #tag"
-              className="field pl-9"
-            />
-          </label>
-          <div className="segmented self-start" role="group" aria-label="Filter">
-            <button type="button" aria-pressed={priorityFilter === "all"} onClick={() => setPriorityFilter("all")}>
-              All
-            </button>
-            <button type="button" aria-pressed={priorityFilter === "focus"} onClick={() => setPriorityFilter("focus")}>
-              High + overdue
-            </button>
-          </div>
-        </div>
-      </PageHeader>
+      />
 
-      <motion.section aria-label="Task numbers" className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" {...enter(0.05)}>
-        <StatTile label="Open" value={open.length} icon={CheckSquare} loading={isLoading} />
-        <StatTile label="In progress" value={byStatus["in-progress"].length} icon={Clock} loading={isLoading} />
-        <StatTile label="Overdue" value={overdue.length} icon={AlertTriangle} accent={overdue.length > 0} loading={isLoading} />
-        <StatTile label="Done" value={tasks.length - open.length} hint={tasks.length ? `${Math.round(((tasks.length - open.length) / tasks.length) * 100)}%` : undefined} loading={isLoading} />
-      </motion.section>
+      <section aria-label="Task numbers" className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <StatTile label="Total tasks" value={tasks.length} loading={isLoading} />
+        <StatTile label="In progress" value={byStatus["in-progress"].length} loading={isLoading} />
+        <StatTile label="Overdue" value={overdue.length} accent={overdue.length > 0} loading={isLoading} />
+        <StatTile label="Completed" value={tasks.length - open.length} loading={isLoading} />
+      </section>
 
       {!isLoading && tasks.length === 0 ? (
         <EmptyState
@@ -200,8 +189,7 @@ export default function TaskManager({ onNavigate }: TaskManagerProps) {
           }
         />
       ) : (
-        <motion.div
-          {...enter(0.1)}
+        <div
           // Phones: one swipeable column at a time with the next one peeking in
           className="-mx-[var(--gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-[var(--gutter)] px-[var(--gutter)] pb-2 no-scrollbar md:mx-0 md:grid md:snap-none md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 xl:grid-cols-4"
         >
@@ -278,7 +266,7 @@ export default function TaskManager({ onNavigate }: TaskManagerProps) {
               </section>
             );
           })}
-        </motion.div>
+        </div>
       )}
 
       <TaskModal

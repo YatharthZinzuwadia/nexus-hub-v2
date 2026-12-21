@@ -66,7 +66,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html lang="en" className={`${plexSans.variable} ${plexMono.variable}`} data-theme="dark" suppressHydrationWarning>
       <head>
         {/* Apply the saved theme before first paint so light mode never flashes dark */}
         <script
@@ -77,7 +77,7 @@ export default function RootLayout({
       </head>
       <body
         suppressHydrationWarning={true}
-        className={`${plexSans.variable} ${plexMono.variable} antialiased`}
+        className="antialiased"
       >
         <ThemeProvider>
           <QueryProvider>

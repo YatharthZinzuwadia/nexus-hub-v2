@@ -7,13 +7,11 @@
  */
 
 import { useMemo, useState } from "react";
-import { motion } from "motion/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Edit3,
   ExternalLink,
   FolderGit2,
-  FolderSearch,
   Github,
   MoreHorizontal,
   Plus,
@@ -26,7 +24,7 @@ import { createProject, deleteProject, getProjects, updateProject } from "@/lib/
 import type { Project, ProjectStatus } from "@/lib/types/database";
 import { ProjectDetailModal } from "../ui/ProjectDetailModal";
 import { ProjectCover } from "../ui/ProjectCover";
-import { ConfirmDialog, Dialog, EmptyState, Menu, PageHeader, StatTile, enter, relativeTime } from "../ui/kit";
+import { ConfirmDialog, Dialog, EmptyState, Menu, PageHeader, StatTile } from "../ui/kit";
 
 interface ProjectsScreenProps {
   onNavigate: (screen: string) => void;
@@ -57,7 +55,8 @@ interface FormState {
 }
 const EMPTY_FORM: FormState = { title: "", description: "", status: "active", tags: "", github_url: "", demo_url: "" };
 
-export default function ProjectsScreen({ onNavigate }: ProjectsScreenProps) {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the route passes onNavigate to every screen
+export default function ProjectsScreen(_props: ProjectsScreenProps) {
   const { user } = useAuthStore();
   const qc = useQueryClient();
   const key = ["projects", user?.id];
@@ -162,40 +161,30 @@ export default function ProjectsScreen({ onNavigate }: ProjectsScreenProps) {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="02 · Projects"
-        title="Projects"
-        description="What you've built, with the links that prove it. Open a card for stats and dev tools."
+        title="PROJECT_REPOSITORY"
+        path="~/developer/projects"
         actions={
           <>
-            <button type="button" className="btn btn-secondary" onClick={() => onNavigate("agents?run=project-audit")}>
-              <FolderSearch /> Audit
-            </button>
+            <div className="segmented" role="group" aria-label="Filter projects">
+              {FILTERS.map((f) => (
+                <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
             <button type="button" className="btn btn-primary" onClick={() => openForm("new")}>
-              <Plus /> New project
+              <Plus /> New
             </button>
           </>
         }
-      >
-        <div className="no-scrollbar -mx-[var(--gutter)] overflow-x-auto px-[var(--gutter)]">
-          <div className="segmented" role="group" aria-label="Filter projects">
-            {FILTERS.map((f) => (
-              <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-                {f.label}
-                <span className="ml-1.5 text-ink-3">
-                  {f.id === "all" ? projects.length : projects.filter((p) => p.status === f.id).length}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </PageHeader>
+      />
 
-      <motion.section aria-label="Project numbers" className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" {...enter(0.05)}>
-        <StatTile label="Projects" value={projects.length} icon={FolderGit2} loading={isLoading} />
+      <section aria-label="Project numbers" className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <StatTile label="Total projects" value={projects.length} loading={isLoading} />
         <StatTile label="Live" value={projects.filter((p) => p.status === "active").length} loading={isLoading} />
         <StatTile label="In progress" value={projects.filter((p) => p.status === "wip").length} loading={isLoading} />
-        <StatTile label="Stars" value={stars.toLocaleString()} icon={Star} loading={isLoading} />
-      </motion.section>
+        <StatTile label="Total stars" value={stars.toLocaleString()} icon={Star} loading={isLoading} />
+      </section>
 
       {error ? (
         <EmptyState icon={FolderGit2} title="Couldn't load projects" body={(error as Error).message} />
@@ -225,7 +214,7 @@ export default function ProjectsScreen({ onNavigate }: ProjectsScreenProps) {
           }
         />
       ) : (
-        <motion.ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4" {...enter(0.1)}>
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
           {visible.map((p) => (
             <li key={p.id} className="group card-link panel relative flex flex-col overflow-hidden">
               <button
@@ -234,22 +223,21 @@ export default function ProjectsScreen({ onNavigate }: ProjectsScreenProps) {
                 className="flex flex-1 flex-col text-left"
                 aria-label={`Open ${p.title}`}
               >
-                <div className="h-36 shrink-0 border-b border-line">
+                <div className="h-24 shrink-0 border-b border-line">
                   <ProjectCover project={p} />
                 </div>
                 <div className="flex flex-1 flex-col p-5">
-                  <h2 className="pr-8 text-base font-semibold text-ink">{p.title}</h2>
+                  <h2 className="line-clamp-2 font-mono text-[17px] font-medium leading-snug text-ink">{p.title}</h2>
                   <p className="mt-1.5 line-clamp-2 flex-1 text-sm leading-relaxed text-ink-2">
                     {p.description || "No description yet."}
                   </p>
                   {p.tags?.length > 0 && (
                     <ul className="mt-4 flex flex-wrap gap-1.5">
-                      {p.tags.slice(0, 4).map((t) => (
-                        <li key={t} className="chip">
-                          {t}
+                      {p.tags.slice(0, 3).map((t) => (
+                        <li key={t} className="chip max-w-[12rem] truncate">
+                          #{t}
                         </li>
                       ))}
-                      {p.tags.length > 4 && <li className="chip">+{p.tags.length - 4}</li>}
                     </ul>
                   )}
                 </div>
@@ -262,7 +250,6 @@ export default function ProjectsScreen({ onNavigate }: ProjectsScreenProps) {
                 <span className="flex items-center gap-1">
                   <Star className="h-3 w-3" /> {(p.stars || 0).toLocaleString()}
                 </span>
-                <span className="hidden sm:inline">· {relativeTime(p.updated_at)}</span>
                 <span className="ml-auto flex items-center gap-0.5">
                   {p.github_url && (
                     <a href={p.github_url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-icon btn-sm" aria-label={`${p.title} on GitHub`}>
@@ -276,7 +263,7 @@ export default function ProjectsScreen({ onNavigate }: ProjectsScreenProps) {
                   )}
                 </span>
               </div>
-              <div className="absolute right-2 top-2 rounded-[var(--radius-sm)] bg-black/45 [&>div>.btn]:text-white">
+              <div className="reveal-on-hover absolute right-2 top-2">
                 <Menu
                   label={`Actions for ${p.title}`}
                   trigger={<MoreHorizontal />}
@@ -288,7 +275,7 @@ export default function ProjectsScreen({ onNavigate }: ProjectsScreenProps) {
               </div>
             </li>
           ))}
-        </motion.ul>
+        </ul>
       )}
 
       {/* Create / edit */}

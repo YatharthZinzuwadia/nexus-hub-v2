@@ -47,67 +47,118 @@ export const enter = (delay = 0) => ({
 /* -------------------------------------------------------------------------- */
 
 interface PageHeaderProps {
-  /** Mono label above the title, e.g. "04 · Projects" */
-  eyebrow?: string;
-  title: ReactNode;
-  description?: ReactNode;
-  /** Buttons on the right (wraps under the title on phones) */
+  /** Terminal-style title, e.g. "PROJECT_REPOSITORY" */
+  title: string;
+  /** Short path under the title, e.g. "~/developer/projects" */
+  path?: ReactNode;
+  /** Buttons on the right (wrap under the title on phones) */
   actions?: ReactNode;
-  /** Optional row under the header (filters, tabs) */
+  /** Optional row under the header (filters, search) */
   children?: ReactNode;
 }
 
-export function PageHeader({ eyebrow, title, description, actions, children }: PageHeaderProps) {
+/** One header for every workspace screen: mono title, path, actions. */
+export function PageHeader({ title, path, actions, children }: PageHeaderProps) {
   return (
-    <motion.header className="mb-6 md:mb-8" {...enter(0)}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <header className="mb-6 md:mb-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
-          <h1 className="title text-ink">{title}</h1>
-          {description && (
-            <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-ink-2">{description}</p>
-          )}
+          <h1 className="truncate font-mono text-[20px] font-medium leading-tight tracking-tight text-ink sm:text-2xl">
+            <DecryptText text={title} />
+          </h1>
+          {path && <p className="mt-1 truncate font-mono text-xs text-ink-3">{path}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {children && <div className="mt-5">{children}</div>}
-    </motion.header>
+    </header>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* StatTile                                                                   */
+/* DecryptText — a title resolves from noise, left to right, once per session */
+/* -------------------------------------------------------------------------- */
+
+const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/<>#$%";
+const seenTitles = new Set<string>();
+
+/**
+ * Scrambles for ~420ms on the first visit to a screen in a session, then
+ * never again (screens are visited many times a day; the effect is a
+ * first-time moment, not a toll). Mono glyphs keep the width fixed, so
+ * nothing shifts. Screen readers get the final text only.
+ */
+export function DecryptText({ text, duration = 420 }: { text: string; duration?: number }) {
+  const [shown, setShown] = useState(text);
+
+  useEffect(() => {
+    if (seenTitles.has(text)) return;
+    seenTitles.add(text);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - t0) / duration);
+      const settled = Math.floor(p * text.length);
+      let out = "";
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        out += i < settled || c === " " ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0];
+      }
+      setShown(out);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      setShown(text);
+    };
+  }, [text, duration]);
+
+  return (
+    <span aria-label={text}>
+      <span aria-hidden>{shown}</span>
+    </span>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* StatTile — compact readout, as in the original                             */
 /* -------------------------------------------------------------------------- */
 
 interface StatTileProps {
   label: string;
   value: ReactNode;
-  hint?: ReactNode;
   icon?: LucideIcon;
   /** Accent the value (one tile per row at most) */
   accent?: boolean;
   loading?: boolean;
+  /** Kept for older call sites; not shown */
+  hint?: ReactNode;
 }
 
-export function StatTile({ label, value, hint, icon: Icon, accent, loading }: StatTileProps) {
+export function StatTile({ label, value, icon: Icon, accent, loading }: StatTileProps) {
   return (
-    <div className="panel relative flex min-h-[104px] flex-col justify-between overflow-hidden p-4 sm:p-5">
+    <div className="group/stat relative overflow-hidden rounded-[var(--radius-sm)] border border-line bg-surface-1/80 p-4 transition-colors hover:border-line-strong">
       <div className="flex items-center justify-between gap-2">
-        <span className="eyebrow truncate">{label}</span>
-        {Icon && <Icon className="hidden h-4 w-4 shrink-0 text-ink-3 xs:block" strokeWidth={1.75} aria-hidden />}
+        <span className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">{label}</span>
+        {Icon && (
+          <Icon
+            className={`h-3.5 w-3.5 shrink-0 transition-colors ${accent ? "text-signal" : "text-ink-3 group-hover/stat:text-signal"}`}
+            strokeWidth={1.75}
+            aria-hidden
+          />
+        )}
       </div>
       {loading ? (
-        <div className="skeleton mt-3 h-8 w-20" />
+        <div className="skeleton mt-3 h-6 w-16" />
       ) : (
-        <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span
-            className={`whitespace-nowrap font-mono text-[26px] font-medium leading-none tracking-tight xs:text-[28px] sm:text-[32px] ${
-              accent ? "text-signal" : "text-ink"
-            }`}
-          >
-            {value}
-          </span>
-          {hint && <span className="truncate font-mono text-xs text-ink-3">{hint}</span>}
+        <div
+          className={`mt-2.5 whitespace-nowrap font-mono text-[22px] leading-none tabular-nums tracking-tight ${
+            accent ? "text-signal" : "text-ink"
+          }`}
+        >
+          {value}
         </div>
       )}
     </div>

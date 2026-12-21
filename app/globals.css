@@ -908,3 +908,45 @@
     stroke-dashoffset: -414;
   }
 }
+
+/* Scanline sweeping down the desktop rail (rail height = viewport - 2rem) */
+.rail-scan {
+  animation: rail-scan 8s linear infinite;
+}
+@keyframes rail-scan {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(100dvh - 2rem));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-scan {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Agent swarm build: elements wait for their agents, then fade in */
+[data-swarm] {
+  transition: opacity 360ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+/* Hidden at once while the swarm builds; the fade back uses the rule above */
+[data-building="true"] [data-swarm] {
+  opacity: 0;
+  transition: none;
+}
+
+/* Project cover trace: draws on card hover, retracts quickly on leave */
+.cover-trace {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .cover-trace {
+    stroke-dashoffset: 0;
+    transition-duration: 600ms;
+  }
+}

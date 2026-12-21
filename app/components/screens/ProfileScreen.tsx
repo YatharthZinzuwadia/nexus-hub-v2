@@ -222,7 +222,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
   if (profileQuery.error) {
     return (
       <div className="page">
-        <PageHeader eyebrow="07 · Profile" title="Profile" />
+        <PageHeader title="USER_PROFILE" path="developer_credentials" />
         <EmptyState
           icon={Activity}
           title="Couldn't load your profile"
@@ -240,13 +240,8 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="07 · Profile"
-        title={editing ? "Edit profile" : "Profile"}
-        description={
-          editing
-            ? "Changes show on your workspace as soon as you save."
-            : "How you appear across the workspace, and what you've shipped."
-        }
+        title="USER_PROFILE"
+        path={editing ? "editing · changes apply when you save" : "developer_credentials"}
         actions={headerActions}
       />
 
