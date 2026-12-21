@@ -40,6 +40,7 @@ import { useThemeStore } from "@/lib/store/theme-store";
 import { useUIStore } from "@/lib/store/ui-store";
 import { useAgentStore } from "@/lib/agent/store";
 import { useIsClient } from "@/hooks/useMediaQuery";
+import { useSpotlight } from "@/hooks/useSpotlight";
 import { createClient } from "@/lib/supabase/client";
 import CommandBar from "../agent/CommandBar";
 import { EASE_DRAWER, useFocusTrap } from "../ui/kit";
@@ -102,6 +103,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     }
   };
 
+  useSpotlight();
   const isGuest = Boolean(user?.is_anonymous);
   const displayName =
     (user?.user_metadata?.name as string | undefined) || (isGuest ? "Guest" : user?.email?.split("@")[0]) || "Developer";
@@ -115,10 +117,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         Skip to content
       </a>
 
-      {/* Ambient light, as in the original */}
-      <div className="pointer-events-none fixed inset-0 -z-0 overflow-hidden" aria-hidden>
-        <div className="absolute left-[-10%] top-[-20%] h-[50%] w-[50%] rounded-full bg-signal/5 blur-[120px]" />
-      </div>
+      {/* Ambient ground: a red key light, a faint dot grid fading out, grain on body */}
+      <div className="ambient" aria-hidden />
 
       {/* ------------------------------------------------------------------ */}
       {/* Desktop: the floating "neural link" rail. Expands over the page on */}
@@ -410,7 +410,7 @@ function MoreSheet({
   return (
     <div className="fixed inset-0 z-[150] md:hidden">
       <motion.div
-        className="absolute inset-0 bg-[oklch(0.08_0.01_20/0.55)]"
+        className="scrim absolute inset-0"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -422,7 +422,7 @@ function MoreSheet({
         role="dialog"
         aria-modal="true"
         aria-label="All destinations"
-        className="absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-[16px] border-t border-line bg-surface-1 pb-[calc(var(--safe-bottom)+16px)]"
+        className="material absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-[18px] pb-[calc(var(--safe-bottom)+16px)]"
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%", transition: { duration: 0.24, ease: EASE_DRAWER } }}

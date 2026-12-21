@@ -186,13 +186,13 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
 
   return (
     <div className="fixed inset-0 z-[300] flex items-start justify-center sm:px-4 sm:pt-[12dvh]">
-      <div className="absolute inset-0 bg-[oklch(0.08_0.01_20/0.6)]" onClick={onClose} aria-hidden />
+      <div className="scrim absolute inset-0" onClick={onClose} aria-hidden />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label="Command bar"
-        className="relative flex h-[100dvh] w-full flex-col overflow-hidden border-line bg-surface-1 shadow-[var(--elevation-3)] sm:h-auto sm:max-h-[min(560px,76dvh)] sm:max-w-[640px] sm:rounded-[var(--radius-lg)] sm:border"
+        className="material flex h-[100dvh] w-full flex-col overflow-hidden sm:h-auto sm:max-h-[min(560px,76dvh)] sm:max-w-[640px] sm:rounded-[var(--radius-lg)] sm:border"
       >
         <div className="flex items-center gap-3 border-b border-line px-4 pt-[max(0px,env(safe-area-inset-top))] sm:pt-0">
           <Sparkles className="h-4 w-4 shrink-0 text-signal" aria-hidden />

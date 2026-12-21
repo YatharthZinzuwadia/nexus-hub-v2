@@ -683,7 +683,7 @@ function GridItem({ file, onOpen, menu }: { file: DBFile; onOpen: () => void; me
       <button
         type="button"
         onClick={onOpen}
-        className="card-link flex h-full min-h-[132px] w-full flex-col justify-between p-4 text-left"
+        className="card-link panel spot flex h-full min-h-[132px] w-full flex-col justify-between p-4 text-left"
         aria-label={`${isFolder ? "Open folder" : "View"} ${file.name}`}
       >
         <span

@@ -139,7 +139,7 @@ interface StatTileProps {
 
 export function StatTile({ label, value, icon: Icon, accent, loading }: StatTileProps) {
   return (
-    <div className="group/stat relative overflow-hidden rounded-[var(--radius-sm)] border border-line bg-surface-1/80 p-4 transition-colors hover:border-line-strong">
+    <div className="group/stat panel spot rounded-[var(--radius-md)] p-4 transition-colors hover:border-line-strong">
       <div className="flex items-center justify-between gap-2">
         <span className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">{label}</span>
         {Icon && (
@@ -326,7 +326,7 @@ function DialogInner({
   return (
     <div className="fixed inset-0 z-[200] flex items-end justify-center sm:items-center sm:p-6">
       <motion.div
-        className="absolute inset-0 bg-[oklch(0.08_0.01_20/0.62)]"
+        className="scrim absolute inset-0"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0, transition: { duration: 0.16 } }}
@@ -341,7 +341,7 @@ function DialogInner({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={`relative flex max-h-[min(92dvh,900px)] w-full flex-col overflow-hidden border border-line bg-surface-1 shadow-[var(--elevation-3)] outline-none ${SIZE[size]} rounded-t-[14px] sm:rounded-[var(--radius-lg)]`}
+        className={`material dialog-stagger flex max-h-[min(92dvh,900px)] w-full flex-col overflow-hidden outline-none ${SIZE[size]} rounded-t-[18px] sm:rounded-[var(--radius-lg)]`}
         style={{ paddingBottom: phone ? "var(--safe-bottom)" : undefined }}
         initial={sheet ? { y: "100%" } : { opacity: 0, scale: 0.97, y: 6 }}
         animate={sheet ? { y: 0 } : { opacity: 1, scale: 1, y: 0 }}
@@ -388,7 +388,7 @@ function DialogInner({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
 
         {footer && (
-          <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-line bg-surface-1 px-5 py-4 sm:flex-row sm:justify-end sm:px-6 [&>.btn]:w-full sm:[&>.btn]:w-auto">
+          <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-line bg-[color-mix(in_oklch,var(--surface-0)_35%,transparent)] px-5 py-4 sm:flex-row sm:justify-end sm:px-6 [&>.btn]:w-full sm:[&>.btn]:w-auto">
             {footer}
           </div>
         )}
@@ -466,7 +466,7 @@ export function Menu({
             ref={listRef}
             role="menu"
             aria-label={label}
-            className={`absolute top-[calc(100%+4px)] z-50 min-w-[188px] overflow-hidden rounded-[var(--radius-md)] border border-line bg-surface-2 p-1 shadow-[var(--elevation-3)] ${
+            className={`material material-menu absolute top-[calc(100%+6px)] z-50 min-w-[188px] overflow-hidden rounded-[var(--radius-md)] p-1 ${
               align === "end" ? "right-0 origin-top-right" : "left-0 origin-top-left"
             }`}
             initial={{ opacity: 0, scale: 0.96, y: -2 }}

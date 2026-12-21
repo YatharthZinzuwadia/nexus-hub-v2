@@ -36,6 +36,9 @@
 
   /* Surfaces, lines and ink: the vocabulary new components use */
   --color-surface: var(--surface-1);
+  --color-surface-0: var(--surface-0);
+  --color-surface-1: var(--surface-1);
+  --color-signal-ink: var(--signal-ink);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
   --color-line: var(--line);
@@ -53,7 +56,7 @@
   --color-chart-5: hsl(var(--chart-5));
 
   /* Fonts come from next/font in app/layout.tsx */
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
 
   /* Radius scale: controls < cards < dialogs. Sharp on purpose (dev tool). */
@@ -140,6 +143,13 @@
 
   --glass-bg: oklch(0.168 0.005 20 / 0.72);
   --glass-strong-bg: oklch(0.168 0.005 20 / 0.9);
+  /* Floating material: dark smoked glass, a lit top edge and a tinted drop */
+  --material-tint: oklch(0.19 0.007 20 / 0.74);
+  --material-edge: oklch(1 0 0 / 0.09);
+  --material-highlight: oklch(1 0 0 / 0.07);
+  --material-shadow: 0 32px 80px -24px oklch(0.02 0.01 20 / 0.85), 0 12px 24px -12px oklch(0.02 0.01 20 / 0.6);
+  --scrim: oklch(0.06 0.01 20 / 0.55);
+  --panel-top: oklch(1 0 0 / 0.028);
   --glass-border: var(--line);
   --grid-color: oklch(0.96 0.01 20 / 0.05);
 
@@ -203,6 +213,12 @@
 
   --glass-bg: oklch(1 0 0 / 0.75);
   --glass-strong-bg: oklch(1 0 0 / 0.92);
+  --material-tint: oklch(1 0 0 / 0.78);
+  --material-edge: oklch(0.25 0.01 20 / 0.12);
+  --material-highlight: oklch(1 0 0 / 0.9);
+  --material-shadow: 0 32px 80px -24px oklch(0.3 0.02 20 / 0.3), 0 12px 24px -12px oklch(0.3 0.02 20 / 0.18);
+  --scrim: oklch(0.3 0.01 20 / 0.28);
+  --panel-top: oklch(1 0 0 / 0.6);
   --grid-color: oklch(0.25 0.01 20 / 0.06);
 
   --elevation-1: 0 1px 2px oklch(0.3 0.02 20 / 0.08);
@@ -244,9 +260,9 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-size: 15px;
+    font-size: 14.5px;
     line-height: 1.55;
-    font-feature-settings: "ss02" 1; /* Plex: single-storey g reads calmer */
+    letter-spacing: -0.006em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100dvh;
@@ -378,18 +394,109 @@
 
   /* Panels: flat surfaces with a hairline, no default glass */
   .panel {
-    background: var(--surface-1);
+    background: linear-gradient(180deg, var(--panel-top), transparent 120px), var(--surface-1);
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
+    box-shadow: inset 0 1px 0 var(--panel-top);
   }
 
   .panel-raised {
-    background: var(--surface-1);
+    background: linear-gradient(180deg, var(--panel-top), transparent 160px), var(--surface-1);
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
     box-shadow:
-      inset 0 1px 0 oklch(1 0 0 / 0.03),
+      inset 0 1px 0 var(--panel-top),
       var(--elevation-2);
+  }
+
+  /* Floating material for dialogs, sheets, menus and the command bar:
+     smoked glass over a blurred page, a lit top edge, a red hairline of
+     signal across the top, a tinted drop shadow and fine grain. */
+  .material {
+    position: relative;
+    isolation: isolate;
+    background: var(--material-tint);
+    -webkit-backdrop-filter: blur(28px) saturate(150%);
+    backdrop-filter: blur(28px) saturate(150%);
+    border: 1px solid var(--material-edge);
+    box-shadow:
+      inset 0 1px 0 var(--material-highlight),
+      var(--material-shadow);
+  }
+  .material::before {
+    content: "";
+    position: absolute;
+    inset: -1px -1px auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, oklch(0.645 0.215 25.5 / 0.7) 30%, oklch(0.7 0.2 25.5 / 0.9) 50%, oklch(0.645 0.215 25.5 / 0.7) 70%, transparent);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .material::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+    opacity: 0.05;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* Menus are small: no hairline, lighter blur */
+  .material-menu::before {
+    display: none;
+  }
+
+  /* The page behind a modal: dimmed and softly out of focus */
+  .scrim {
+    background: var(--scrim);
+    -webkit-backdrop-filter: blur(6px) saturate(120%);
+    backdrop-filter: blur(6px) saturate(120%);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .material {
+      background: var(--surface-2);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .scrim {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+  @media (prefers-contrast: more) {
+    .material {
+      background: var(--surface-1);
+      border-color: var(--line-strong);
+    }
+  }
+
+  /* Spotlight: a soft red glow on a card's edge that follows the pointer.
+     --mx/--my are written straight to the hovered element (no re-render). */
+  .spot {
+    position: relative;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .spot::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 240ms ease;
+      background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), oklch(0.72 0.2 25.5 / 0.95), oklch(0.645 0.215 25.5 / 0.35) 40%, transparent 72%);
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+    }
+    .spot:hover::after {
+      opacity: 1;
+    }
   }
 
   /* A linked card answers the pointer: 2px lift + stronger hairline */
@@ -419,10 +526,10 @@
     padding-inline: 1rem;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
-    font-family: var(--font-mono);
-    font-size: 13px;
+    font-family: var(--font-sans);
+    font-size: 13.5px;
     font-weight: 500;
-    letter-spacing: 0.01em;
+    letter-spacing: -0.005em;
     white-space: nowrap;
     transition:
       transform 160ms var(--ease-out),
@@ -444,16 +551,19 @@
   }
 
   .btn-primary {
-    background: var(--signal);
+    background: linear-gradient(180deg, var(--signal-strong), var(--signal));
     color: var(--signal-ink);
+    border-color: oklch(0.5 0.2 25.5 / 0.6);
     box-shadow:
-      inset 0 1px 0 oklch(1 0 0 / 0.18),
-      0 1px 2px oklch(0.3 0.15 25 / 0.4);
+      inset 0 1px 0 oklch(1 0 0 / 0.22),
+      0 1px 2px oklch(0.3 0.15 25 / 0.4),
+      0 6px 18px -8px oklch(0.645 0.215 25.5 / 0.55);
   }
   .btn-secondary {
-    background: var(--surface-2);
+    background: linear-gradient(180deg, var(--panel-top), transparent), var(--surface-2);
     color: var(--ink-1);
     border-color: var(--line);
+    box-shadow: inset 0 1px 0 var(--panel-top);
   }
   .btn-ghost {
     background: transparent;
@@ -467,6 +577,10 @@
   @media (hover: hover) and (pointer: fine) {
     .btn-primary:hover:not(:disabled) {
       background: var(--signal-strong);
+      box-shadow:
+        inset 0 1px 0 oklch(1 0 0 / 0.26),
+        0 1px 2px oklch(0.3 0.15 25 / 0.4),
+        0 10px 28px -8px oklch(0.645 0.215 25.5 / 0.7);
     }
     .btn-secondary:hover:not(:disabled) {
       background: var(--surface-3);
@@ -485,7 +599,7 @@
   .btn-sm {
     height: 2rem;
     padding-inline: 0.75rem;
-    font-size: 12px;
+    font-size: 12.5px;
   }
   .btn-lg {
     height: 3rem;
@@ -520,6 +634,7 @@
     border-radius: var(--radius-sm);
     color: var(--ink-1);
     font-size: 14px;
+    box-shadow: inset 0 1px 2px oklch(0.02 0.01 20 / 0.25);
     transition:
       border-color 150ms ease,
       background-color 150ms ease,
@@ -553,8 +668,8 @@
   .field-label {
     display: block;
     margin-bottom: 0.375rem;
-    font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 12.5px;
+    font-weight: 500;
     color: var(--ink-2);
   }
 
@@ -616,18 +731,25 @@
     height: 2rem;
     padding-inline: 0.75rem;
     border-radius: var(--radius-xs);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--ink-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-3);
     transition:
       background-color 150ms ease,
       color 150ms ease;
   }
+  @media (hover: hover) and (pointer: fine) {
+    .segmented > button:hover {
+      color: var(--ink-1);
+    }
+  }
   .segmented > button[aria-pressed="true"],
   .segmented > button[aria-selected="true"] {
-    background: var(--surface-0);
+    background: var(--surface-3);
     color: var(--ink-1);
-    box-shadow: var(--elevation-1);
+    box-shadow:
+      inset 0 1px 0 var(--panel-top),
+      var(--elevation-1);
   }
   @media (pointer: coarse) {
     .segmented > button {
@@ -928,6 +1050,45 @@
   }
 }
 
+/* Dialog contents follow the panel in: header, body, footer, 40ms apart */
+.dialog-stagger > :not(:first-child:empty) {
+  animation: rise-in 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.dialog-stagger > :nth-child(1) { animation-delay: 70ms; }
+.dialog-stagger > :nth-child(2) { animation-delay: 110ms; }
+.dialog-stagger > :nth-child(3) { animation-delay: 150ms; }
+.dialog-stagger > :nth-child(4) { animation-delay: 190ms; }
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Workspace ground: eased (many-stop) red key light top right, a softer
+   fill bottom left, and a dot grid that fades out toward the edges. */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 620px at 78% -12%, oklch(0.645 0.215 25.5 / 0.085), oklch(0.645 0.215 25.5 / 0.04) 35%, oklch(0.645 0.215 25.5 / 0.012) 60%, transparent 78%),
+    radial-gradient(900px 520px at -6% 108%, oklch(0.645 0.215 25.5 / 0.045), oklch(0.645 0.215 25.5 / 0.015) 45%, transparent 75%);
+}
+.ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(oklch(0.96 0.01 20 / 0.07) 1px, transparent 1.2px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 60% 0%, #000 10%, transparent 70%);
+  mask-image: radial-gradient(ellipse 80% 60% at 60% 0%, #000 10%, transparent 70%);
+}
+[data-theme="light"] .ambient::after {
+  background-image: radial-gradient(oklch(0.25 0.01 20 / 0.09) 1px, transparent 1.2px);
+}
+
 /* Agent swarm build: elements wait for their agents, then fade in */
 [data-swarm] {
   transition: opacity 360ms cubic-bezier(0.23, 1, 0.32, 1);
@@ -938,15 +1099,57 @@
   transition: none;
 }
 
-/* Project cover trace: draws on card hover, retracts quickly on leave */
-.cover-trace {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition: stroke-dashoffset 180ms cubic-bezier(0.23, 1, 0.32, 1);
+/* Project cover: an etched board per project (ProjectCover.tsx) */
+.cover {
+  background:
+    radial-gradient(120% 90% at 0% 0%, oklch(0.645 0.215 25.5 / 0.07), transparent 60%),
+    repeating-linear-gradient(135deg, oklch(1 0 0 / 0.028) 0 1px, transparent 1px 9px),
+    oklch(0.115 0.004 20);
+}
+[data-theme="light"] .cover {
+  background:
+    radial-gradient(120% 90% at 0% 0%, oklch(0.565 0.215 26 / 0.06), transparent 60%),
+    repeating-linear-gradient(135deg, oklch(0.2 0.01 20 / 0.04) 0 1px, transparent 1px 9px),
+    oklch(0.955 0.004 20);
+}
+.cover-copper {
+  stroke: oklch(0.96 0.01 20 / 0.14);
+}
+.cover-copper-fill {
+  fill: oklch(0.96 0.01 20 / 0.18);
+}
+.cover-chip {
+  fill: oklch(0.08 0.004 20);
+  stroke: oklch(0.96 0.01 20 / 0.2);
+  stroke-width: 1;
+}
+.cover-label {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  fill: oklch(0.96 0.01 20 / 0.55);
+}
+[data-theme="light"] .cover-copper { stroke: oklch(0.25 0.01 20 / 0.18); }
+[data-theme="light"] .cover-copper-fill { fill: oklch(0.25 0.01 20 / 0.22); }
+[data-theme="light"] .cover-chip { fill: oklch(0.22 0.005 20); }
+.cover-led {
+  fill: oklch(0.4 0.02 20);
+  transition: fill 200ms ease;
+}
+.cover-signal {
+  stroke: var(--signal);
+  stroke-dasharray: var(--len);
+  stroke-dashoffset: var(--len);
+  filter: drop-shadow(0 0 3px oklch(0.645 0.215 25.5 / 0.8));
+  transition: stroke-dashoffset 220ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 @media (hover: hover) and (pointer: fine) {
-  .group:hover .cover-trace {
+  .group:hover .cover-signal {
     stroke-dashoffset: 0;
-    transition-duration: 600ms;
+    transition-duration: 700ms;
+  }
+  .group:hover .cover-led {
+    fill: var(--signal);
+    transition-delay: 600ms;
   }
 }

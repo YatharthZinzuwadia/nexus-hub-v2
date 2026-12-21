@@ -141,18 +141,18 @@ export const ProjectDetailModal = ({ project, isOpen, onClose, onEdit, onDelete 
           </div>
 
           <aside className="space-y-4">
-            <dl className="grid grid-cols-2 gap-2">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-md)] border border-line bg-line">
               {[
                 { icon: Star, label: "Stars", v: project.stars },
                 { icon: GitBranch, label: "Forks", v: project.forks },
                 { icon: Eye, label: "Watchers", v: project.watchers },
                 { icon: Bug, label: "Issues", v: project.issues },
               ].map((s) => (
-                <div key={s.label} className="rounded-[var(--radius-sm)] border border-line bg-surface-2/60 p-3">
-                  <dt className="flex items-center gap-1.5 text-[11px] text-ink-3">
+                <div key={s.label} className="bg-surface-1 p-3">
+                  <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">
                     <s.icon className="h-3 w-3" /> {s.label}
                   </dt>
-                  <dd className="mt-1 font-mono text-lg text-ink">{(s.v ?? 0).toLocaleString()}</dd>
+                  <dd className="mt-1.5 font-mono text-xl tabular-nums text-ink">{(s.v ?? 0).toLocaleString()}</dd>
                 </div>
               ))}
             </dl>
@@ -185,7 +185,7 @@ export const ProjectDetailModal = ({ project, isOpen, onClose, onEdit, onDelete 
               { href: `https://gitingest.com/${repoPath}`, label: "Digest with GitIngest", sub: "One text file for an LLM" },
               { href: `https://gitmcp.io/${repoPath}`, label: "Browse on GitMCP", sub: "Repo as an MCP server" },
             ].map((l) => (
-              <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="card-link panel flex items-center gap-3 p-4">
+              <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="card-link panel spot flex items-center gap-3 p-4">
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-ink">{l.label}</span>
                   <span className="block text-xs text-ink-3">{l.sub}</span>

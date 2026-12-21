@@ -216,7 +216,7 @@ export default function ProjectsScreen(_props: ProjectsScreenProps) {
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
           {visible.map((p) => (
-            <li key={p.id} className="group card-link panel relative flex flex-col overflow-hidden">
+            <li key={p.id} className="group card-link panel spot flex flex-col overflow-hidden">
               <button
                 type="button"
                 onClick={() => setViewing(p)}

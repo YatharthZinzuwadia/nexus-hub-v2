@@ -325,7 +325,7 @@ function TaskCard({
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      className={`group relative rounded-[var(--radius-sm)] border bg-surface-1 transition-[border-color,opacity,transform] duration-150 hover:border-line-strong ${
+      className={`spot group rounded-[var(--radius-sm)] border bg-[linear-gradient(180deg,var(--panel-top),transparent_60px),var(--surface-1)] shadow-[inset_0_1px_0_var(--panel-top)] transition-[border-color,opacity,transform] duration-150 hover:border-line-strong ${
         dragging ? "scale-[0.98] opacity-40" : ""
       } ${overdue ? "border-signal/35" : "border-line"} cursor-grab active:cursor-grabbing`}
     >
