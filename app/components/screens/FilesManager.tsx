@@ -675,7 +675,7 @@ export default function FilesManager(_props: FilesManagerProps) {
 
 type MenuItems = Parameters<typeof Menu>[0]["items"];
 
-function GridItem({ file, onOpen, menu }: { file: DBFile; onOpen: () => void; menu: MenuItems }) {
+export function GridItem({ file, onOpen, menu }: { file: DBFile; onOpen: () => void; menu: MenuItems }) {
   const k = kindOf(file);
   const isFolder = file.type === "folder";
   return (

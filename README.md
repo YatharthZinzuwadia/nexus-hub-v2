@@ -106,7 +106,8 @@ nexus-hub-v2/
 │   ├── calendar/            # Calendar (placeholder)
 │   ├── profile/             # User profile (UI only)
 │   ├── config/              # System config (UI only)
-│   ├── design/              # Design system
+│   ├── design/              # Design library
+│   ├── design-preview/      # The frame each example renders in
 │   ├── onboarding/          # Onboarding flow
 │   ├── layout.tsx           # Root layout with providers
 │   └── globals.css          # Global styles + themes
@@ -120,6 +121,8 @@ nexus-hub-v2/
 │   └── providers/
 │       ├── auth-provider.tsx    # Auth sync provider
 │       └── theme-provider.tsx   # Theme application
+├── stories/                 # Examples for /design and Storybook
+├── .storybook/              # Storybook setup
 ├── middleware.ts            # Route protection + session refresh
 └── .env.local              # Environment variables
 ```
@@ -188,7 +191,7 @@ setTheme("light"); // or 'dark' or 'system'
 - `/calendar` - Calendar (placeholder)
 - `/profile` - User profile (UI only)
 - `/config` - System configuration (UI only)
-- `/design` - Design system showcase
+- `/design` - Design library (see [Design Library](#-design-library))
 
 ## 📊 Backend Status Report
 
@@ -238,7 +241,40 @@ yarn dev          # Start development server
 yarn build        # Build for production
 yarn start        # Start production server
 yarn lint         # Run ESLint
+yarn storybook        # Open Storybook on port 6006
+yarn storybook:build  # Build Storybook to storybook-static/
 ```
+
+## 🧩 Design Library
+
+The components live in one set of story files that feeds two places:
+
+- **`/design`** - the Design System tab, for browsing the library inside the app
+- **Storybook** - the same examples with docs pages and accessibility checks
+
+```
+stories/
+├── foundations/     # Color, typography, shape and depth
+├── components/      # Buttons, fields, dialogs, cards, tiles
+├── animation/       # Easing, loading, entrances
+├── 3d/              # The dashboard's motherboard
+├── flows/           # User flow diagrams
+├── micro/           # Hover, press and focus
+├── responsive/      # Breakpoints and page frame
+└── notifications/   # Toasts and confirms
+```
+
+To add a component:
+
+1. Write `stories/<section>/<Name>.stories.tsx` with the title `<Section>/<Name>`.
+2. Import it in `lib/design/library.ts`, which sets the order in `/design`. Storybook finds it by itself.
+
+Rules that keep both places in step:
+
+- Use plain `args`, `argTypes` and `render`. `/design` does not run decorators, loaders or play functions.
+- With more than one story in a file, export `__namedExportsOrder`.
+- Report callbacks with `argTypes.<name>.action`, not `fn()`.
+- Set `parameters.source` (component name and import path) to get the copyable snippet, or `parameters.code` to write it by hand.
 
 ## 🚀 Deployment
 

@@ -1,262 +1,142 @@
-import { motion } from "motion/react";
-import {
-  Palette,
-  Blocks,
-  Sparkles,
-  Box,
-  GitBranch,
-  Zap,
-  Layout,
-  Bell,
-  User,
-  Settings,
-  ArrowLeft,
-  Terminal,
-} from "lucide-react";
+"use client";
 
-interface DesignSystemHubProps {
-  onNavigate: (screen: string) => void;
-}
+/**
+ * DESIGN SYSTEM — a Storybook-style library of what NexusHub is made of.
+ *
+ * The overview keeps the tab's eight original sections. Picking one opens the
+ * workbench: the live component on a canvas you can resize, controls for its
+ * props, and the code for what you see. Everything comes from the story files
+ * in /stories, which Storybook reads too (`yarn storybook`).
+ */
 
-const cards = [
-  {
-    id: "design-foundations",
-    icon: Palette,
-    title: "Design Foundations",
-    description: "Colors, Typography, Spacing",
-    tag: "CORE",
-  },
-  {
-    id: "component-library",
-    icon: Blocks,
-    title: "Component Library",
-    description: "50+ Reusable Components",
-    tag: "MODULES",
-  },
-  {
-    id: "animation-showcase",
-    icon: Sparkles,
-    title: "Animation States",
-    description: "Transitions & Interactions",
-    tag: "MOTION",
-  },
-  {
-    id: "3d-views",
-    icon: Box,
-    title: "3D Isometric Views",
-    description: "Multi-Perspective Gallery",
-    tag: "3D",
-  },
-  {
-    id: "user-flows",
-    icon: GitBranch,
-    title: "User Flow Diagrams",
-    description: "Navigation Architecture",
-    tag: "FLOWS",
-  },
-  {
-    id: "micro-interactions",
-    icon: Zap,
-    title: "Micro-Interactions",
-    description: "Subtle Feedback Details",
-    tag: "UX",
-  },
-  {
-    id: "responsive-design",
-    icon: Layout,
-    title: "Responsive Design",
-    description: "Breakpoint System",
-    tag: "LAYOUT",
-  },
-  {
-    id: "notification-system",
-    icon: Bell,
-    title: "Notification System",
-    description: "Alerts & Toasts",
-    tag: "FEEDBACK",
-  },
-];
+import { useCallback, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { ChevronDown } from "lucide-react";
+import Canvas from "../design/Canvas";
+import Inspector, { type LoggedEvent } from "../design/Inspector";
+import LibraryNav from "../design/LibraryNav";
+import SectionVisual from "../design/SectionVisual";
+import StoryLink, { openStory } from "../design/StoryLink";
+import { Dialog, PageHeader } from "../ui/kit";
+import type { Args } from "@/lib/design/csf";
+import { findStory, LIBRARY } from "@/lib/design/library";
 
-const DesignSystemHub = ({ onNavigate }: DesignSystemHubProps) => {
+/** Two wide tiles, then two rows of three, on a six-column grid. */
+const TILE_SPAN = (i: number) => (i < 2 ? "xl:col-span-3" : "xl:col-span-2");
+
+type Found = NonNullable<ReturnType<typeof findStory>>;
+
+export default function DesignSystemHub() {
+  const params = useSearchParams();
+  const found = findStory(params.get("story"));
+  const [browsing, setBrowsing] = useState(false);
+
+  const nav = {
+    activeComponent: found?.component.id ?? null,
+    activeSection: found?.section.id ?? null,
+  };
+
   return (
-    <div className="relative w-full h-screen bg-background overflow-hidden">
-      {/* Grid pattern background */}
-      <div className="absolute inset-0 grid-pattern opacity-20" />
+    <div className="page">
+      <PageHeader title="DESIGN_SYSTEM" path={found ? `~/design/${found.section.id}` : "~/design"} />
 
-      {/* Header */}
-      <div className="relative z-10 border-b border-border/30 bg-background/80 backdrop-blur-xl">
-        <div className="max-w-[1600px] mx-auto px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <button
-                onClick={() => onNavigate("dashboard")}
-                className="p-2 hover:bg-secondary rounded-sm transition-colors"
-              >
-                <ArrowLeft
-                  className="w-5 h-5 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-              </button>
-              <div>
-                <h1
-                  className="text-xl text-foreground"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  DESIGN_SYSTEM
-                </h1>
-                <p
-                  className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  DOCUMENTATION_HUB
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2 px-3 py-1 bg-secondary border border-border/30 rounded-sm">
-              <Terminal className="w-4 h-4 text-primary" />
-              <span
-                className="text-muted-foreground text-xs"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                v0.2.0
-              </span>
-            </div>
+      <div className="lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-8">
+        <aside className="hidden lg:block">
+          <div className="custom-scrollbar sticky top-8 -m-1 max-h-[calc(100dvh-4rem)] overflow-y-auto p-1">
+            <LibraryNav {...nav} />
           </div>
+        </aside>
+
+        <div className="min-w-0">
+          {/* Below 1024px the sidebar becomes one button and a sheet */}
+          <button type="button" className="btn btn-secondary mb-5 w-full justify-between lg:hidden" onClick={() => setBrowsing(true)}>
+            {found ? `${found.section.title}: ${found.component.name}` : "Browse components"}
+            <ChevronDown />
+          </button>
+          {found ? <Workbench {...found} /> : <Overview />}
         </div>
       </div>
 
-      {/* Main content */}
-      <div className="relative z-10 max-w-[1600px] mx-auto px-8 py-8 h-[calc(100vh-80px)] overflow-y-auto">
-        {/* Header section */}
-        <div className="mb-12 text-center">
-          <h2 className="text-5xl text-foreground mb-4">
-            Design <span className="text-primary">System</span> Hub
-          </h2>
-          <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-            A comprehensive library of components, patterns, and guidelines.
-            Built for developers who care about craft.
-          </p>
-        </div>
-
-        {/* Stats */}
-        <div className="grid grid-cols-4 gap-4 mb-12">
-          <div className="terminal-glass p-6 rounded-sm border border-border/20 text-center">
-            <div
-              className="text-3xl text-foreground mb-2"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              50+
-            </div>
-            <div className="text-sm text-muted-foreground">Components</div>
-          </div>
-          <div className="terminal-glass p-6 rounded-sm border border-border/20 text-center">
-            <div
-              className="text-3xl text-foreground mb-2"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              20+
-            </div>
-            <div className="text-sm text-muted-foreground">Animations</div>
-          </div>
-          <div className="terminal-glass p-6 rounded-sm border border-border/20 text-center">
-            <div
-              className="text-3xl text-foreground mb-2"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              100%
-            </div>
-            <div className="text-sm text-muted-foreground">Accessible</div>
-          </div>
-          <div className="terminal-glass p-6 rounded-sm border border-border/20 text-center">
-            <div
-              className="text-3xl text-foreground mb-2"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              MIT
-            </div>
-            <div className="text-sm text-muted-foreground">Licensed</div>
-          </div>
-        </div>
-
-        {/* Cards grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {cards.map((card, index) => {
-            const Icon = card.icon;
-            return (
-              <motion.button
-                key={card.id}
-                onClick={() => onNavigate(card.id)}
-                whileHover={{ y: -4 }}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
-                className="group terminal-glass p-6 rounded-sm border border-border/20 hover:border-primary/50 transition-all duration-300 text-left"
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="p-3 bg-secondary border border-border/30 rounded-sm">
-                    <Icon className="w-6 h-6 text-primary" strokeWidth={1.5} />
-                  </div>
-                  <span
-                    className="text-xs px-2 py-1 bg-secondary border border-border/30 rounded-sm text-muted-foreground"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {card.tag}
-                  </span>
-                </div>
-
-                <h3 className="text-lg text-foreground mb-2">{card.title}</h3>
-                <p className="text-sm text-muted-foreground mb-4">
-                  {card.description}
-                </p>
-
-                <div className="flex items-center justify-between pt-4 border-t border-border/20">
-                  <span
-                    className="text-xs text-muted-foreground"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    Documentation
-                  </span>
-                  <span
-                    className="text-xs text-primary opacity-0 group-hover:opacity-100 transition-opacity"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    OPEN →
-                  </span>
-                </div>
-              </motion.button>
-            );
-          })}
-        </div>
-
-        {/* Footer */}
-        <div className="mt-12 terminal-glass-strong p-6 rounded-sm border border-border/30">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3
-                className="text-sm text-foreground mb-1"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                DESIGN_PHILOSOPHY
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Minimalist. Functional. Professional. Every component serves a
-                purpose.
-              </p>
-            </div>
-            <div className="text-right">
-              <p
-                className="text-xs text-muted-foreground"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                {"// “Simplicity is the ultimate sophistication.” — Leonardo da Vinci"}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <Dialog open={browsing} onClose={() => setBrowsing(false)} title="Browse" size="sm">
+        <LibraryNav {...nav} onPick={() => setBrowsing(false)} />
+      </Dialog>
     </div>
   );
-};
+}
 
-export default DesignSystemHub;
+/* -------------------------------------------------------------------------- */
+
+function Overview() {
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+      {LIBRARY.map((s, i) => (
+        <li key={s.id} className={TILE_SPAN(i)} data-build>
+          <StoryLink
+            storyId={s.components[0].stories[0].id}
+            onOpen={() => window.scrollTo({ top: 0 })}
+            className="group card-link panel spot block h-full overflow-hidden"
+          >
+            <SectionVisual id={s.id} />
+            <div className="p-5">
+              <h2 className="text-base font-semibold text-ink">{s.title}</h2>
+              <p className="mt-1 text-sm text-ink-2">{s.summary}</p>
+            </div>
+          </StoryLink>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+
+const NO_EDITS: Args = {};
+const NO_EVENTS: LoggedEvent[] = [];
+const MAX_EVENTS = 30;
+
+function Workbench({ story, component }: Found) {
+  // Edits and events belong to one story; showing another starts clean
+  const [edits, setEdits] = useState({ storyId: story.id, args: NO_EDITS });
+  const [log, setLog] = useState({ storyId: story.id, events: NO_EVENTS });
+  const args = edits.storyId === story.id ? edits.args : NO_EDITS;
+  const events = log.storyId === story.id ? log.events : NO_EVENTS;
+  const nextKey = useRef(0);
+
+  const onEvent = useCallback(
+    (name: string, detail: string) => {
+      const event = { key: nextKey.current++, name, detail };
+      setLog((l) => ({ storyId: story.id, events: [event, ...(l.storyId === story.id ? l.events : [])].slice(0, MAX_EVENTS) }));
+    },
+    [story.id],
+  );
+
+  return (
+    <article>
+      <header className="mb-5">
+        <h2 className="text-xl font-semibold tracking-tight text-ink">{component.name}</h2>
+        <p className="mt-1 max-w-[65ch] text-[15px] text-ink-2">{story.description ?? component.description}</p>
+        {component.stories.length > 1 && (
+          <div className="segmented mt-4" role="group" aria-label="Examples">
+            {component.stories.map((s) => (
+              <button key={s.id} type="button" aria-pressed={s.id === story.id} onClick={() => openStory(s.id)}>
+                {s.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </header>
+
+      <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_340px] 2xl:items-start">
+        <Canvas storyId={story.id} title={`${component.name}, ${story.name}`} args={args} onEvent={onEvent} />
+        <Inspector
+          story={story}
+          args={{ ...story.args, ...args }}
+          edited={args !== NO_EDITS}
+          onChange={(key, value) => setEdits({ storyId: story.id, args: { ...args, [key]: value } })}
+          onReset={() => setEdits({ storyId: story.id, args: NO_EDITS })}
+          events={events}
+        />
+      </div>
+    </article>
+  );
+}

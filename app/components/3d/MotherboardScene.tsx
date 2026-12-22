@@ -57,6 +57,8 @@ interface MotherboardSceneProps {
   compact?: boolean;
   /** Stop the auto-orbit and packets (the pause button) */
   paused?: boolean;
+  /** Direction the camera looks from; the default is the original isometric view */
+  view?: readonly [number, number, number];
 }
 
 const BOARD_WIDTH = 40;
@@ -445,7 +447,13 @@ function HoverLight({ target }: { target: THREE.Vector3 | null }) {
 const CAMERA_DIR = new THREE.Vector3(0, 35, 30).normalize();
 const CAMERA_BASE = Math.hypot(35, 30);
 
-function CameraFit({ onDistance }: { onDistance: (d: number) => void }) {
+function CameraFit({
+  onDistance,
+  view,
+}: {
+  onDistance: (d: number) => void;
+  view?: readonly [number, number, number];
+}) {
   const size = useThree((s) => s.size);
   const get = useThree((s) => s.get);
   // Re-fit once OrbitControls registers itself as the default controls
@@ -462,12 +470,17 @@ function CameraFit({ onDistance }: { onDistance: (d: number) => void }) {
     // Raise the orbit limit first, or OrbitControls clamps the camera straight back in
     const controls = get().controls as unknown as { maxDistance: number } | null;
     if (controls) controls.maxDistance = Math.max(50, dist * 1.15);
-    cam.position.copy(CAMERA_DIR).multiplyScalar(dist);
+    if (view) cam.position.set(...view).setLength(dist);
+    else cam.position.copy(CAMERA_DIR).multiplyScalar(dist);
     cam.lookAt(0, 0, 0);
     cam.updateProjectionMatrix();
     onDistance(dist);
     get().invalidate();
-  }, [get, size.width, size.height, onDistance, controlsReady]);
+    // On demand (reduced motion, paused) one frame can land before the labels
+    // mount, leaving them in the corner; a second frame puts them in place
+    const settle = window.setTimeout(() => get().invalidate(), 300);
+    return () => window.clearTimeout(settle);
+  }, [get, size.width, size.height, onDistance, controlsReady, view]);
   return null;
 }
 
@@ -482,6 +495,7 @@ export default function MotherboardScene({
   setHoveredModule,
   compact = false,
   paused = false,
+  view,
 }: MotherboardSceneProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState(true);
@@ -561,7 +575,7 @@ export default function MotherboardScene({
       >
         {/* Only the pixel ratio adapts on weak GPUs; every effect stays on */}
         <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.5)} />
-        <CameraFit onDistance={onDistance} />
+        <CameraFit onDistance={onDistance} view={view} />
 
         <color attach="background" args={["#050505"]} />
         <fog attach="fog" args={["#050505", 25 + fogShift, 80 + fogShift]} />
