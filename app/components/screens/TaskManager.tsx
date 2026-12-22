@@ -199,6 +199,7 @@ export default function TaskManager(_props: TaskManagerProps) {
             return (
               <section
                 key={col.id}
+                data-build
                 aria-labelledby={`col-${col.id}`}
                 className={`flex w-[min(86vw,360px)] shrink-0 snap-start flex-col rounded-[var(--radius-md)] border p-3 transition-colors md:w-auto ${
                   isDrop ? "border-signal/50 bg-signal-soft" : "border-line bg-surface-1/60"

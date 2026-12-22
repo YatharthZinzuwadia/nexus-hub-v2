@@ -15,17 +15,19 @@ export interface NavTarget {
   label: string;
   href: string;
   keywords: string[];
+  /** Second key of the "G then key" jump (hooks/useGoKeys.ts) */
+  go: string;
 }
 
 export const NAV_TARGETS: NavTarget[] = [
-  { label: "Dashboard", href: "/dashboard", keywords: ["dashboard", "home", "overview", "board map"] },
-  { label: "Projects", href: "/projects", keywords: ["projects", "repos", "portfolio"] },
-  { label: "Tasks", href: "/tasks", keywords: ["tasks", "todo", "kanban"] },
-  { label: "Files", href: "/files", keywords: ["files", "uploads", "documents"] },
-  { label: "Agents", href: "/agents", keywords: ["agents", "automation", "runs"] },
-  { label: "Co-Pilot", href: "/copilot", keywords: ["copilot", "co-pilot", "chat", "assistant"] },
-  { label: "Profile", href: "/profile", keywords: ["profile", "account", "me", "settings"] },
-  { label: "Design System", href: "/design", keywords: ["design", "tokens", "system"] },
+  { label: "Dashboard", href: "/dashboard", keywords: ["dashboard", "home", "overview", "board map"], go: "d" },
+  { label: "Projects", href: "/projects", keywords: ["projects", "repos", "portfolio"], go: "p" },
+  { label: "Tasks", href: "/tasks", keywords: ["tasks", "todo", "kanban"], go: "t" },
+  { label: "Files", href: "/files", keywords: ["files", "uploads", "documents"], go: "f" },
+  { label: "Agents", href: "/agents", keywords: ["agents", "automation", "runs"], go: "a" },
+  { label: "Co-Pilot", href: "/copilot", keywords: ["copilot", "co-pilot", "chat", "assistant"], go: "c" },
+  { label: "Profile", href: "/profile", keywords: ["profile", "account", "me", "settings"], go: "u" },
+  { label: "Design System", href: "/design", keywords: ["design", "tokens", "system"], go: "s" },
 ];
 
 export interface TaskDraft {

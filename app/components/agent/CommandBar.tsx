@@ -36,6 +36,8 @@ interface Row {
   icon: LucideIcon;
   label: string;
   hint?: string;
+  /** Keyboard shortcut shown on the right, e.g. ["G", "D"] */
+  keys?: string[];
   intent: Intent;
 }
 
@@ -95,11 +97,12 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
           group: "Jump to",
           icon: ArrowRight,
           label: n.label,
+          keys: ["G", n.go.toUpperCase()],
           intent: { kind: "navigate", href: n.href, label: n.label } as Intent,
         })),
       ];
     }
-    return parseCommand(query).map((intent, i) => {
+    const parsed: Row[] = parseCommand(query).map((intent, i) => {
       switch (intent.kind) {
         case "create-task": {
           const d = intent.draft;
@@ -124,6 +127,24 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
           return { id: `n${i}`, group: "Jump to", icon: ArrowRight, label: intent.label, intent };
       }
     });
+    // Never dead-end: a bare "go"/"open" lists every screen, and any screen
+    // whose name starts with what was typed is offered as a jump too
+    const q = query.trim().toLowerCase();
+    const verbOnly = /^(go|open|jump|goto)( to)?$/.test(q);
+    const shown = new Set(parsed.map((r) => (r.intent.kind === "navigate" ? r.intent.href : "")));
+    const jumps: Row[] = NAV_TARGETS.filter(
+      (n) =>
+        !shown.has(n.href) &&
+        (verbOnly || n.label.toLowerCase().startsWith(q) || n.keywords.some((k) => k.startsWith(q))),
+    ).map((n) => ({
+      id: `nav-${n.href}`,
+      group: "Jump to",
+      icon: ArrowRight,
+      label: n.label,
+      keys: ["G", n.go.toUpperCase()],
+      intent: { kind: "navigate", href: n.href, label: n.label } as Intent,
+    }));
+    return [...parsed, ...jumps];
   }, [query]);
 
   useEffect(() => setActive(0), [query]);
@@ -245,7 +266,16 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
                     <span className="block truncate text-sm text-ink">{row.label}</span>
                     {row.hint && <span className="block truncate text-xs text-ink-3">{row.hint}</span>}
                   </span>
-                  {i === active && <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />}
+                  {row.keys && (
+                    <span className="hidden shrink-0 items-center gap-1 sm:flex" aria-label={`Shortcut ${row.keys.join(" then ")}`}>
+                      {row.keys.map((k) => (
+                        <span key={k} className="kbd">
+                          {k}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                  {i === active && !row.keys && <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />}
                 </button>
               </div>
             );

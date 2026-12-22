@@ -7,6 +7,7 @@
  * component classes in globals.css (.btn, .panel, .field, .eyebrow …).
  */
 
+import Link from "next/link";
 import {
   type ReactNode,
   type RefObject,
@@ -62,7 +63,7 @@ export function PageHeader({ title, path, actions, children }: PageHeaderProps) 
   return (
     <header className="mb-6 md:mb-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
+        <div className="min-w-0" data-build>
           <h1 className="truncate font-mono text-[20px] font-medium leading-tight tracking-tight text-ink sm:text-2xl">
             <DecryptText text={title} />
           </h1>
@@ -135,11 +136,13 @@ interface StatTileProps {
   loading?: boolean;
   /** Kept for older call sites; not shown */
   hint?: ReactNode;
+  /** Makes the whole tile a link to the screen behind the number */
+  href?: string;
 }
 
-export function StatTile({ label, value, icon: Icon, accent, loading }: StatTileProps) {
-  return (
-    <div className="group/stat panel spot rounded-[var(--radius-md)] p-4 transition-colors hover:border-line-strong">
+export function StatTile({ label, value, icon: Icon, accent, loading, href }: StatTileProps) {
+  const body = (
+    <>
       <div className="flex items-center justify-between gap-2">
         <span className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">{label}</span>
         {Icon && (
@@ -161,6 +164,16 @@ export function StatTile({ label, value, icon: Icon, accent, loading }: StatTile
           {value}
         </div>
       )}
+    </>
+  );
+  const cls = "group/stat panel spot block rounded-[var(--radius-md)] p-4 transition-colors hover:border-line-strong";
+  return href ? (
+    <Link href={href} data-build className={`${cls} card-link`} aria-label={`${label}: open`}>
+      {body}
+    </Link>
+  ) : (
+    <div data-build className={cls}>
+      {body}
     </div>
   );
 }

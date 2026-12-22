@@ -9,7 +9,7 @@
  * First visit of a session: the agent swarm assembles the page.
  */
 
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, CheckSquare, FolderGit2, HardDrive, Pause, Play, Search } from "lucide-react";
@@ -21,7 +21,6 @@ import { getProjects } from "@/lib/api/projects";
 import { getStorageQuota } from "@/lib/api/files";
 import type { BoardModule } from "../3d/MotherboardScene";
 import { DecryptText, StatTile } from "../ui/kit";
-import { useAgentSwarm } from "../effects/AgentSwarm";
 import { useIsClient, usePhone } from "@/hooks/useMediaQuery";
 
 const MotherboardScene = dynamic(() => import("../3d/MotherboardScene"), {
@@ -60,8 +59,6 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
   const phone = usePhone();
   const [hovered, setHovered] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  useAgentSwarm(rootRef, isClient);
 
   const uid = user?.id;
   const tasksQ = useQuery({ queryKey: ["tasks", uid], queryFn: () => getTasks(uid!), enabled: !!uid });
@@ -99,10 +96,10 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
       : "All systems operational.";
 
   return (
-    <div ref={rootRef} className="page">
+    <div className="page">
       {/* Header: greeting left, search + clock right */}
       <header className="mb-6 flex flex-col gap-4 md:mb-8 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0" data-swarm="text">
+        <div className="min-w-0" data-build>
           <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-4xl">
             Welcome back, <span className="text-signal">{name}</span>
           </h1>
@@ -112,7 +109,7 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
           <button
             type="button"
             onClick={() => openCommand()}
-            data-swarm
+            data-build
             className="hidden h-10 w-64 items-center gap-2.5 rounded-[var(--radius-sm)] border border-line bg-surface-1/80 px-3 text-left text-ink-3 transition-colors hover:border-line-strong hover:text-ink-2 md:flex"
           >
             <Search className="h-4 w-4" />
@@ -125,18 +122,10 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
 
       {/* Four real readouts */}
       <section aria-label="Workspace readouts" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <div data-swarm>
-          <StatTile label="Open tasks" icon={CheckSquare} value={open.length} accent={overdue.length > 0} loading={loading} />
-        </div>
-        <div data-swarm>
-          <StatTile label="In progress" icon={Activity} value={inProgress.length} loading={loading} />
-        </div>
-        <div data-swarm>
-          <StatTile label="Live projects" icon={FolderGit2} value={`${liveProjects.length}/${projects.length}`} loading={loading} />
-        </div>
-        <div data-swarm>
-          <StatTile label="Storage" icon={HardDrive} value={fmtBytes(storageQ.data?.used_bytes ?? 0)} loading={storageQ.isLoading} />
-        </div>
+        <StatTile href="/tasks" label="Open tasks" icon={CheckSquare} value={open.length} accent={overdue.length > 0} loading={loading} />
+        <StatTile href="/tasks" label="In progress" icon={Activity} value={inProgress.length} loading={loading} />
+        <StatTile href="/projects" label="Live projects" icon={FolderGit2} value={`${liveProjects.length}/${projects.length}`} loading={loading} />
+        <StatTile href="/files" label="Storage" icon={HardDrive} value={fmtBytes(storageQ.data?.used_bytes ?? 0)} loading={storageQ.isLoading} />
       </section>
 
       {/* System map: the stage */}
@@ -162,7 +151,7 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
           </div>
         </div>
         <div
-          data-swarm
+          data-build
           className="relative h-[min(62dvh,380px)] overflow-hidden rounded-[var(--radius-md)] border border-white/5 sm:h-[480px] md:h-[clamp(460px,calc(100dvh-330px),880px)]"
         >
           <SceneBoundary>
@@ -201,7 +190,7 @@ function Clock() {
     return () => window.clearInterval(id);
   }, []);
   return (
-    <div className="font-mono md:text-right" data-swarm="text">
+    <div className="font-mono md:text-right" data-build>
       <div className="text-2xl tabular-nums leading-none text-ink">
         {now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" })}
       </div>

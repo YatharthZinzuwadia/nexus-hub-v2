@@ -48,10 +48,19 @@ to 248px over the page on hover or keyboard focus, with the original nav order (
 Co-Pilot, Projects, Tasks, Automation, Profile, Design System). Phones get a top bar and a bottom
 tab bar with a "More" sheet. Safe-area insets, 44px touch targets and `dvh` units throughout.
 
-**Agent swarm build.** `app/components/effects/AgentSwarm.tsx`: on the first dashboard visit of a
-session, ~1,200 agents pour out of the logo and spring onto the outlines of every element marked
-`data-swarm`, then the real page fades in under them. It runs once per session, is skipped under
-reduced motion, and any key, tap or resize finishes it at once.
+**Agentic build.** `app/components/effects/AgentBuild.tsx`: on the first visit to each screen in a
+session, every element marked `data-build` appears as a dashed blueprint, then two to four swarms
+of agents fly in from different edges, land on a piece's outline and sweep a glowing build front
+across it while the real element is revealed behind the front (clip-path). Pieces are dealt to the
+swarms so they work in parallel. The shell mounts it once (`useAgentBuild(pathname)`);
+`playAgentBuild(root)` replays it anywhere. Skipped under reduced motion; any key, click, wheel or
+resize finishes it at once, and it always ends by 3.6s. `StatTile` and `PageHeader` carry
+`data-build`, so new screens get it for free.
+
+**Moving around.** G then a key jumps to a screen (D dashboard, P projects, T tasks, F files,
+A agents, C co-pilot, U profile, S design; `hooks/useGoKeys.ts`). The shortcuts show in the
+expanded rail and the ⌘K bar, which never dead-ends: "go" or part of a screen name lists jumps.
+Dashboard stat tiles link to their screens.
 
 **Agents (agentic workflow).** `lib/agent/workflows.ts` defines deterministic agents (Triage my
 board, Plan my week, Audit my projects, Storage report). Each runs read steps against `lib/api`,

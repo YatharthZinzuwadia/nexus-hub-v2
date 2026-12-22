@@ -41,6 +41,9 @@ import { useUIStore } from "@/lib/store/ui-store";
 import { useAgentStore } from "@/lib/agent/store";
 import { useIsClient } from "@/hooks/useMediaQuery";
 import { useSpotlight } from "@/hooks/useSpotlight";
+import { useAgentBuild } from "../effects/AgentBuild";
+import { useGoKeys } from "@/hooks/useGoKeys";
+import { NAV_TARGETS } from "@/lib/agent/command";
 import { createClient } from "@/lib/supabase/client";
 import CommandBar from "../agent/CommandBar";
 import { EASE_DRAWER, useFocusTrap } from "../ui/kit";
@@ -62,6 +65,9 @@ const NAV: NavItem[] = [
   { label: "Profile", href: "/profile", icon: User },
   { label: "Design System", href: "/design", icon: Cpu },
 ];
+
+/** "G then key" jump for each destination, shown in the expanded rail */
+const GO_KEY: Record<string, string> = Object.fromEntries(NAV_TARGETS.map((n) => [n.href, n.go.toUpperCase()]));
 
 /** The four destinations that earn a slot in the phone tab bar */
 const TAB_ITEMS = ["/dashboard", "/files", "/projects", "/tasks"].map((h) => NAV.find((i) => i.href === h)!);
@@ -104,6 +110,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   };
 
   useSpotlight();
+  useAgentBuild(pathname);
+  useGoKeys(router.push);
   const isGuest = Boolean(user?.is_anonymous);
   const displayName =
     (user?.user_metadata?.name as string | undefined) || (isGuest ? "Guest" : user?.email?.split("@")[0]) || "Developer";
@@ -211,11 +219,17 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                   )}
                 </span>
                 <span
-                  className={`whitespace-nowrap text-sm font-medium transition-[opacity,transform] duration-200 ${
+                  className={`flex flex-1 items-center justify-between pr-3 whitespace-nowrap text-sm font-medium transition-[opacity,transform] duration-200 ${
                     expanded ? "translate-x-0 opacity-100" : "-translate-x-2 opacity-0"
                   }`}
                 >
                   {item.label}
+                  {GO_KEY[item.href] && (
+                    <span className="flex gap-0.5 opacity-60" aria-hidden>
+                      <span className="kbd">G</span>
+                      <span className="kbd">{GO_KEY[item.href]}</span>
+                    </span>
+                  )}
                 </span>
               </Link>
             );

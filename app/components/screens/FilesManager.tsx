@@ -679,7 +679,7 @@ function GridItem({ file, onOpen, menu }: { file: DBFile; onOpen: () => void; me
   const k = kindOf(file);
   const isFolder = file.type === "folder";
   return (
-    <li className="group relative">
+    <li className="group relative" data-build>
       <button
         type="button"
         onClick={onOpen}

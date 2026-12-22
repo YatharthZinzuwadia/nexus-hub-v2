@@ -274,7 +274,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
         <motion.section
           {...enter(0.06)}
           aria-label="Identity"
-          className="panel overflow-hidden lg:sticky lg:top-6"
+          data-build className="panel overflow-hidden lg:sticky lg:top-6"
         >
           <div className="dot-field h-20 border-b border-line" aria-hidden />
           <div className="-mt-12 px-5 pb-5 sm:px-6 sm:pb-6">
@@ -504,7 +504,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
             />
           </motion.div>
 
-          <motion.section {...enter(0.14)} className="panel p-5 sm:p-6" aria-labelledby="pf-about">
+          <motion.section {...enter(0.14)} data-build className="panel p-5 sm:p-6" aria-labelledby="pf-about">
             <h2 id="pf-about" className="eyebrow mb-3">
               About
             </h2>
@@ -541,7 +541,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
             )}
           </motion.section>
 
-          <motion.section {...enter(0.18)} className="panel p-5 sm:p-6" aria-labelledby="pf-skills">
+          <motion.section {...enter(0.18)} data-build className="panel p-5 sm:p-6" aria-labelledby="pf-skills">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 id="pf-skills" className="eyebrow">
                 Stack
@@ -605,7 +605,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
             )}
           </motion.section>
 
-          <motion.section {...enter(0.22)} className="panel p-5 sm:p-6" aria-labelledby="pf-activity">
+          <motion.section {...enter(0.22)} data-build className="panel p-5 sm:p-6" aria-labelledby="pf-activity">
             <div className="mb-2 flex items-center justify-between gap-3">
               <h2 id="pf-activity" className="eyebrow">
                 Recent activity
