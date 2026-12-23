@@ -1,43 +1,39 @@
 "use client";
 
 /**
- * Project details: overview (stack, stats, links) and developer tools that
- * work off the GitHub URL (github.dev, CodeSandbox, GitIngest, GitMCP).
+ * Project details. "Overview" is the chip, what it's about and its tasks as
+ * pads you can fill; "Dev tools" are links that work off the GitHub URL
+ * (github.dev, CodeSandbox, GitIngest, GitMCP).
  */
 
 import { useState } from "react";
-import {
-  Check,
-  Copy,
-  Edit3,
-  ExternalLink,
-  GitBranch,
-  Github,
-  Bug,
-  Eye,
-  Play,
-  Star,
-  Trash2,
-} from "lucide-react";
-import type { Project } from "@/lib/types/database";
+import Link from "next/link";
+import { Check, Copy, Edit3, ExternalLink, Github, Trash2 } from "lucide-react";
+import { dueText, nextUp, useMoveTask } from "@/lib/board/tasks";
+import { isOverdue } from "@/lib/board/useWorkspace";
+import type { Project, Task } from "@/lib/types/database";
 import { Dialog, relativeTime } from "./kit";
-import { ProjectCover } from "./ProjectCover";
+import { ProjectChip } from "./ProjectChip";
+
+const NO_TASKS: Task[] = [];
 
 interface ProjectDetailModalProps {
   project: Project;
+  /** The project's own tasks, shown as pins and as a list */
+  tasks?: Task[];
   isOpen: boolean;
   onClose: () => void;
   onEdit?: (project: Project) => void;
   onDelete?: (projectId: string) => void;
 }
 
-function CopyField({ label, value }: { label: string; value: string }) {
+export function CopyField({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div>
       <p className="field-label">{label}</p>
-      <div className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-surface-2 py-1 pl-3 pr-1">
-        <code className="min-w-0 flex-1 truncate text-[13px] text-ink">{value}</code>
+      <div className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-surface-0 py-1 pl-3 pr-1">
+        <code className="min-w-0 flex-1 truncate text-[14.5px] text-ink">{value}</code>
         <button
           type="button"
           className="btn btn-ghost btn-icon btn-sm"
@@ -48,18 +44,25 @@ function CopyField({ label, value }: { label: string; value: string }) {
             window.setTimeout(() => setCopied(false), 1600);
           }}
         >
-          {copied ? <Check className="text-[var(--success)]" /> : <Copy />}
+          {copied ? <Check className="text-success" /> : <Copy />}
         </button>
       </div>
     </div>
   );
 }
 
-export const ProjectDetailModal = ({ project, isOpen, onClose, onEdit, onDelete }: ProjectDetailModalProps) => {
+export const ProjectDetailModal = ({ project, tasks = NO_TASKS, isOpen, onClose, onEdit, onDelete }: ProjectDetailModalProps) => {
+  const move = useMoveTask();
   const [tab, setTab] = useState<"overview" | "tools">("overview");
   const githubUrl = project.github_url || "";
   const hasGithub = githubUrl.includes("github.com");
   const repoPath = githubUrl.replace(/^https?:\/\/github\.com\//, "").replace(/\/$/, "");
+  const list = [...nextUp(tasks.filter((t) => t.status !== "done")), ...tasks.filter((t) => t.status === "done")];
+  const counts = [
+    [project.stars, "stars"],
+    [project.forks, "forks"],
+    [project.issues, "open issues"],
+  ].filter(([n]) => Number(n) > 0);
   const stack = Array.from(new Set([...(project.tech_stack || []), ...(project.tags || [])]));
 
   return (
@@ -68,17 +71,9 @@ export const ProjectDetailModal = ({ project, isOpen, onClose, onEdit, onDelete 
       onClose={onClose}
       size="lg"
       title={project.title}
-      description={
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="chip capitalize">{project.status}</span>
-          {hasGithub && (
-            <span className="inline-flex items-center gap-1 font-mono text-xs text-ink-3">
-              <Github className="h-3 w-3" /> {repoPath}
-            </span>
-          )}
-          <span className="font-mono text-xs text-ink-3">updated {relativeTime(project.updated_at)}</span>
-        </span>
-      }
+      description={[hasGithub && repoPath, `updated ${relativeTime(project.updated_at)}`, ...counts.map(([n, w]) => `${Number(n).toLocaleString()} ${w}`)]
+        .filter(Boolean)
+        .join(", ")}
       footer={
         <>
           {onDelete && (
@@ -93,17 +88,13 @@ export const ProjectDetailModal = ({ project, isOpen, onClose, onEdit, onDelete 
           )}
           {project.demo_url && (
             <a href={project.demo_url} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
-              <Play /> Live demo
+              Open live site
             </a>
           )}
         </>
       }
     >
-      <div className="-mx-5 -mt-5 mb-5 h-36 border-b border-line sm:-mx-6 sm:h-44">
-        <ProjectCover project={project} large />
-      </div>
-
-      <div className="segmented mb-5" role="tablist" aria-label="Project sections">
+      <div className="segmented mb-6 w-full" role="tablist" aria-label="Project sections">
         <button type="button" role="tab" aria-selected={tab === "overview"} onClick={() => setTab("overview")}>
           Overview
         </button>
@@ -113,92 +104,89 @@ export const ProjectDetailModal = ({ project, isOpen, onClose, onEdit, onDelete 
       </div>
 
       {tab === "overview" ? (
-        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_240px]">
-          <div className="min-w-0 space-y-5">
-            <div>
-              <p className="eyebrow mb-2">About</p>
-              <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink-2">
-                {project.description || "No description yet. The project audit agent will flag this."}
-              </p>
-              {project.readme && (
-                <pre className="mt-4 max-h-64 overflow-auto whitespace-pre-wrap rounded-[var(--radius-sm)] border border-line bg-surface-2 p-4 text-[12.5px] leading-relaxed text-ink-2">
-                  {project.readme}
-                </pre>
-              )}
-            </div>
-            {stack.length > 0 && (
-              <div>
-                <p className="eyebrow mb-2">Stack</p>
-                <ul className="flex flex-wrap gap-1.5">
-                  {stack.map((t) => (
-                    <li key={t} className="chip">
-                      {t}
-                    </li>
-                  ))}
-                </ul>
+        <div className="space-y-6">
+          <div className="grid items-start gap-6 md:grid-cols-2">
+            {project.featured_image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={project.featured_image} alt="" className="cut aspect-video w-full object-cover" />
+            ) : (
+              <div className="group">
+                <ProjectChip project={project} tasks={tasks} />
               </div>
             )}
-          </div>
-
-          <aside className="space-y-4">
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-md)] border border-line bg-line">
-              {[
-                { icon: Star, label: "Stars", v: project.stars },
-                { icon: GitBranch, label: "Forks", v: project.forks },
-                { icon: Eye, label: "Watchers", v: project.watchers },
-                { icon: Bug, label: "Issues", v: project.issues },
-              ].map((s) => (
-                <div key={s.label} className="bg-surface-1 p-3">
-                  <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">
-                    <s.icon className="h-3 w-3" /> {s.label}
-                  </dt>
-                  <dd className="mt-1.5 font-mono text-xl tabular-nums text-ink">{(s.v ?? 0).toLocaleString()}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="space-y-2">
+            <div>
+              <p className="whitespace-pre-line text-[17px] text-ink">{project.description || "No description yet."}</p>
+              {stack.length > 0 && <p className="mt-3 text-ink-2">Built with {stack.join(", ")}.</p>}
               {hasGithub && (
-                <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary w-full justify-between">
-                  <span className="flex items-center gap-2">
-                    <Github /> Repository
-                  </span>
-                  <ExternalLink className="opacity-60" />
-                </a>
-              )}
-              {project.demo_url && (
-                <a href={project.demo_url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary w-full justify-between">
-                  <span className="flex items-center gap-2">
-                    <Play /> Live demo
-                  </span>
-                  <ExternalLink className="opacity-60" />
+                <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary mt-5">
+                  <Github /> Repository
                 </a>
               )}
             </div>
-          </aside>
+          </div>
+          <div>
+            <h3 className="font-trace text-[19px] text-ink">Tasks</h3>
+            {list.length === 0 ? (
+              <p className="mt-1.5 text-ink-2">
+                No tasks yet. Pick this project when you add one on the{" "}
+                <Link href="/tasks" className="font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-gold">
+                  task board
+                </Link>
+                .
+              </p>
+            ) : (
+              <ul className="mt-2 border-t border-line">
+                {list.map((t) => {
+                  const done = t.status === "done";
+                  const late = isOverdue(t);
+                  return (
+                    <li key={t.id} className="flex items-center border-b border-line">
+                      <button
+                        type="button"
+                        onClick={() => void move(t, done ? "todo" : "done")}
+                        aria-pressed={done}
+                        aria-label={`“${t.title}” done`}
+                        className="-ml-3 grid h-12 w-11 shrink-0 place-items-center"
+                      >
+                        <span className="pad" data-filled={done} data-tone={late ? "signal" : undefined} />
+                      </button>
+                      <span className={`min-w-0 flex-1 truncate ${done ? "text-ink-3 line-through" : "text-ink"}`}>{t.title}</span>
+                      <span className={`shrink-0 pl-3 text-[15px] ${late ? "font-semibold text-signal" : "text-ink-2"}`}>{done ? "Done" : dueText(t)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          {project.readme && (
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap border-l-2 border-gold-deep pl-4 text-[14.5px] leading-relaxed text-ink-2">{project.readme}</pre>
+          )}
         </div>
       ) : hasGithub ? (
         <div className="space-y-5">
-          <div className="grid gap-2 sm:grid-cols-2">
+          <ul className="border-t border-line">
             {[
-              { href: `https://github.dev/${repoPath}`, label: "Open in github.dev", sub: "VS Code in the browser" },
-              { href: `https://githubbox.com/${repoPath}`, label: "Open in CodeSandbox", sub: "Run it in a sandbox" },
-              { href: `https://gitingest.com/${repoPath}`, label: "Digest with GitIngest", sub: "One text file for an LLM" },
-              { href: `https://gitmcp.io/${repoPath}`, label: "Browse on GitMCP", sub: "Repo as an MCP server" },
+              { href: `https://github.dev/${repoPath}`, label: "github.dev", sub: "Edit it in VS Code in the browser" },
+              { href: `https://githubbox.com/${repoPath}`, label: "CodeSandbox", sub: "Run it in a sandbox" },
+              { href: `https://gitingest.com/${repoPath}`, label: "GitIngest", sub: "Turn it into one text file for an LLM" },
+              { href: `https://gitmcp.io/${repoPath}`, label: "GitMCP", sub: "Open the repo as an MCP server" },
             ].map((l) => (
-              <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="card-link panel spot flex items-center gap-3 p-4">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-ink">{l.label}</span>
-                  <span className="block text-xs text-ink-3">{l.sub}</span>
-                </span>
-                <ExternalLink className="h-4 w-4 shrink-0 text-ink-3" />
-              </a>
+              <li key={l.href} className="border-b border-line">
+                <a href={l.href} target="_blank" rel="noopener noreferrer" className="group flex min-h-14 items-center gap-4 py-2 text-ink">
+                  <span className="min-w-0 flex-1 sm:flex sm:gap-4">
+                    <span className="block font-semibold underline-offset-4 group-hover:underline sm:w-36">{l.label}</span>
+                    <span className="block text-ink-2">{l.sub}</span>
+                  </span>
+                  <ExternalLink className="h-4 w-4 shrink-0 text-ink-3" />
+                </a>
+              </li>
             ))}
-          </div>
+          </ul>
           <CopyField label="MCP server URL (paste into Claude, Cursor or any MCP client)" value={`https://gitmcp.io/${repoPath}`} />
           <CopyField label="Clone" value={`git clone ${githubUrl.replace(/\/$/, "")}.git`} />
         </div>
       ) : (
-        <p className="rounded-[var(--radius-sm)] border border-dashed border-line p-6 text-center text-sm text-ink-3">
+        <p className="footprint p-6 text-center text-ink-2">
           Add a GitHub URL to this project to unlock the editor, sandbox and MCP links.
         </p>
       )}

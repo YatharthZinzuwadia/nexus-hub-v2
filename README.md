@@ -18,11 +18,11 @@ URL : https://nexus-hub-rho.vercel.app/
 - 🗄️ **Database** - PostgreSQL with full CRUD operations
 - 📦 **File Storage** - Supabase Storage with CDN delivery
 - ⚡ **Real-time** - Live updates via Supabase subscriptions (coming soon)
-- 🎨 **Dark/Light Mode** - Smooth theme transitions with system preference
+- 🎨 **Three board colours** - Black, red and white solder masks
 - 🎭 **Heavy Animations** - Framer Motion powered interactions
 - 🛡️ **Route Protection** - Middleware-based auth guards
 - 📦 **State Management** - Zustand for auth and theme
-- 🎯 **Terminal Aesthetic** - Retro programmer-inspired design
+- 🎯 **The interface is a circuit board** - Projects are chips, tasks are solder pads, titles are traces
 - 🚀 **Fully Typed** - TypeScript throughout
 - 📱 **Responsive** - Mobile-first design
 
@@ -87,7 +87,8 @@ Open [http://localhost:3000](http://localhost:3000)
 
 - **Lucide React** - Icon library
 - **Sonner** - Toast notifications
-- **IBM Plex Mono & Sans** - Typography
+- **NexusHub Trace** - Our own title typeface (`lib/type/trace-glyphs.json`, built by `scripts/build-trace-font.py`)
+- **Atkinson Hyperlegible Next & Mono** - Reading text and code
 
 ## 📁 Project Structure
 
@@ -106,7 +107,8 @@ nexus-hub-v2/
 │   ├── calendar/            # Calendar (placeholder)
 │   ├── profile/             # User profile (UI only)
 │   ├── config/              # System config (UI only)
-│   ├── design/              # Design system
+│   ├── design/              # Design library
+│   ├── design-preview/      # The frame each example renders in
 │   ├── onboarding/          # Onboarding flow
 │   ├── layout.tsx           # Root layout with providers
 │   └── globals.css          # Global styles + themes
@@ -120,6 +122,8 @@ nexus-hub-v2/
 │   └── providers/
 │       ├── auth-provider.tsx    # Auth sync provider
 │       └── theme-provider.tsx   # Theme application
+├── stories/                 # Examples for /design and Storybook
+├── .storybook/              # Storybook setup
 ├── middleware.ts            # Route protection + session refresh
 └── .env.local              # Environment variables
 ```
@@ -150,10 +154,14 @@ Components access user state
 
 ## 🎨 Theme System
 
-- **Dark Mode** (default) - Terminal black with red accents
-- **Light Mode** - Clean white with vibrant red accents
-- **System Mode** - Follows OS preference
-- **Smooth Transitions** - 300ms ease transitions
+A theme is the colour of the board's solder mask:
+
+- **Black** (`dark`, default) - Black board, red plate, gold contacts
+- **Red** (`red`) - Red board, black plate, copper buttons
+- **White** (`light`) - White board, red plate
+- **System** (`system`) - Black or white, following the OS
+
+The design rules for new screens are in `PROJECT_DOCUMENTATION.md`, under "The interface is the circuit board".
 
 Toggle theme:
 
@@ -161,7 +169,7 @@ Toggle theme:
 import { useThemeStore } from "@/lib/store/theme-store";
 
 const { theme, setTheme } = useThemeStore();
-setTheme("light"); // or 'dark' or 'system'
+setTheme("red"); // or 'dark', 'light', 'system'
 ```
 
 ## 🛣️ Routes (18 Total)
@@ -183,12 +191,12 @@ setTheme("light"); // or 'dark' or 'system'
 - `/copilot` - AI assistant (UI only, no real AI)
 - `/projects` - Projects hub (UI only, no data)
 - `/tasks` - Task manager with Kanban board (UI only, no persistence)
-- `/analytics` - Analytics dashboard (UI only, mock data)
+- `/analytics` - Tasks finished each week, and where the open work sits
 - `/automation` - Automation hub (placeholder)
-- `/calendar` - Calendar (placeholder)
+- `/calendar` - Tasks by due date; drag one to move it
 - `/profile` - User profile (UI only)
-- `/config` - System configuration (UI only)
-- `/design` - Design system showcase
+- `/config` - Board colour, effect switches, account
+- `/design` - Design library (see [Design Library](#-design-library))
 
 ## 📊 Backend Status Report
 
@@ -238,7 +246,40 @@ yarn dev          # Start development server
 yarn build        # Build for production
 yarn start        # Start production server
 yarn lint         # Run ESLint
+yarn storybook        # Open Storybook on port 6006
+yarn storybook:build  # Build Storybook to storybook-static/
 ```
+
+## 🧩 Design Library
+
+The components live in one set of story files that feeds two places:
+
+- **`/design`** - the Design System tab, for browsing the library inside the app
+- **Storybook** - the same examples with docs pages and accessibility checks
+
+```
+stories/
+├── foundations/     # Color, typography, shape and depth
+├── components/      # Buttons, fields, dialogs, cards, tiles
+├── animation/       # Easing, loading, entrances
+├── 3d/              # The dashboard's motherboard
+├── flows/           # User flow diagrams
+├── micro/           # Hover, press and focus
+├── responsive/      # Breakpoints and page frame
+└── notifications/   # Toasts and confirms
+```
+
+To add a component:
+
+1. Write `stories/<section>/<Name>.stories.tsx` with the title `<Section>/<Name>`.
+2. Import it in `lib/design/library.ts`, which sets the order in `/design`. Storybook finds it by itself.
+
+Rules that keep both places in step:
+
+- Use plain `args`, `argTypes` and `render`. `/design` does not run decorators, loaders or play functions.
+- With more than one story in a file, export `__namedExportsOrder`.
+- Report callbacks with `argTypes.<name>.action`, not `fn()`.
+- Set `parameters.source` (component name and import path) to get the copyable snippet, or `parameters.code` to write it by hand.
 
 ## 🚀 Deployment
 

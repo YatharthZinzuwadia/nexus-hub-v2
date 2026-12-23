@@ -1,67 +1,29 @@
 "use client";
 
 /**
- * Two-column frame for sign in / sign up. The left column says what you get
- * (desktop only); the form card is the only thing on a phone.
+ * Frame for sign in and sign up. The form is all a phone shows; on a wider
+ * screen a picture of what you're signing in to sits beside it.
  */
 
-import { motion } from "motion/react";
-import { Check } from "lucide-react";
 import PublicFrame from "./PublicFrame";
 import GuestButton from "../ui/GuestButton";
-import { EASE_OUT } from "../ui/kit";
+import { TraceText } from "../ui/TraceText";
 
-export default function AuthLayout({
-  eyebrow,
-  title,
-  lede,
-  points,
-  children,
-}: {
-  eyebrow: string;
-  title: React.ReactNode;
-  lede: string;
-  points: string[];
-  children: React.ReactNode;
-}) {
+export default function AuthLayout({ title, picture, children }: { title: string; picture: React.ReactNode; children: React.ReactNode }) {
   return (
     <PublicFrame>
-      <div className="mx-auto grid max-w-[1080px] items-center gap-10 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-20">
-        <motion.div
-          className="hidden lg:block"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: EASE_OUT }}
-        >
-          <p className="eyebrow mb-5">{eyebrow}</p>
-          <h1 className="display text-ink">{title}</h1>
-          <p className="mt-5 max-w-[46ch] text-[17px] leading-relaxed text-ink-2">{lede}</p>
-          <ul className="mt-8 space-y-3">
-            {points.map((p) => (
-              <li key={p} className="flex items-start gap-3 text-[15px] text-ink-2">
-                <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-signal-soft text-signal">
-                  <Check className="h-3 w-3" strokeWidth={3} />
-                </span>
-                {p}
-              </li>
-            ))}
-          </ul>
-        </motion.div>
-
-        <motion.div
-          className="mx-auto w-full max-w-[440px]"
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, ease: EASE_OUT, delay: 0.05 }}
-        >
-          <div className="panel-raised p-6 sm:p-8">{children}</div>
-          <div className="mt-4">
-            <div className="mb-4 flex items-center gap-3 font-mono text-[11px] text-ink-3">
-              <span className="h-px flex-1 bg-line" /> OR <span className="h-px flex-1 bg-line" />
-            </div>
+      <div className="mx-auto grid max-w-[1160px] items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:gap-20">
+        <div className="hidden lg:block">{picture}</div>
+        <div className="mx-auto w-full max-w-[440px]">
+          <h1 className="display text-ink">
+            <TraceText draw>{title}</TraceText>
+          </h1>
+          <div className="mt-6">{children}</div>
+          <div className="mt-7 border-t border-line-strong pt-6">
+            <p className="mb-3 text-ink-2">Just looking? A guest workspace comes with sample projects.</p>
             <GuestButton />
           </div>
-        </motion.div>
+        </div>
       </div>
     </PublicFrame>
   );

@@ -1,33 +1,31 @@
 "use client";
 
 /**
- * DASHBOARD — the original NexusHub control room, decluttered:
- * a greeting with the live clock, four real readouts, and the 3D system map
- * as the whole stage. Everything else lives one click away (rail, ⌘K, or a
- * chip on the board).
+ * DASHBOARD: the 3D board is the page, edge to edge. Over it: one sentence
+ * that says how things stand, and the red plate with what to do next. Every
+ * chip on the board is a screen; picking one flies into it.
  *
+ * Phones get the same three things stacked: the sentence, the board, the plate.
  * First visit of a session: the agent swarm assembles the page.
  */
 
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { useQuery } from "@tanstack/react-query";
-import { Activity, CheckSquare, FolderGit2, HardDrive, Pause, Play, Search } from "lucide-react";
+import Link from "next/link";
+import { Pause, Play } from "lucide-react";
 import { useAuthStore } from "@/lib/store/auth-store";
+import { useThemeStore } from "@/lib/store/theme-store";
 import { useUIStore } from "@/lib/store/ui-store";
 import { useAgentStore } from "@/lib/agent/store";
-import { getTasks } from "@/lib/api/tasks";
-import { getProjects } from "@/lib/api/projects";
-import { getStorageQuota } from "@/lib/api/files";
-import type { BoardModule } from "../3d/MotherboardScene";
-import { DecryptText, StatTile } from "../ui/kit";
-import { useAgentSwarm } from "../effects/AgentSwarm";
-import { useIsClient, usePhone } from "@/hooks/useMediaQuery";
+import { formatSize, isOverdue, useWorkspace } from "@/lib/board/useWorkspace";
+import { dueText, nextUp, useMoveTask } from "@/lib/board/tasks";
+import type { BoardModule, SceneInset } from "../3d/MotherboardScene";
+import { SearchIcon } from "../ui/icons";
+import { TraceText } from "../ui/TraceText";
+import { useIsClient, useMediaQuery, usePhone } from "@/hooks/useMediaQuery";
+import type { Task } from "@/lib/types/database";
 
-const MotherboardScene = dynamic(() => import("../3d/MotherboardScene"), {
-  ssr: false,
-  loading: () => <SceneFallback label="BOOTING_SYSTEM_MAP" />,
-});
+const MotherboardScene = dynamic(() => import("../3d/MotherboardScene"), { ssr: false });
 
 interface MainDashboardProps {
   onNavigate: (screen: string) => void;
@@ -45,137 +43,93 @@ const BASE_MODULES: BoardModule[] = [
   { id: "config", label: "System Config", screen: "config", status: "idle", position: { x: 75, y: 78 } },
 ];
 
-const fmtBytes = (b: number) => {
-  if (!b) return "0 B";
-  const u = ["B", "KB", "MB", "GB"];
-  const i = Math.min(u.length - 1, Math.floor(Math.log(b) / Math.log(1024)));
-  return `${(b / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`;
-};
+/** Tasks on the plate. The rest are one click away. */
+const ON_PLATE = 5;
+
+// Kept outside the component: the scene re-fits the camera when these change
+const INSET_WIDE: SceneInset = { top: 150, right: 372, bottom: 20, left: 118 };
+const INSET_DESK: SceneInset = { top: 170, right: 0, bottom: 20, left: 110 };
+const INSET_PHONE: SceneInset = { top: 34, right: 0, bottom: 0, left: 0 };
 
 export default function MainDashboard({ onNavigate }: MainDashboardProps) {
-  const { user } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
   const isClient = useIsClient();
-  const openCommand = useUIStore((s) => s.openCommand);
-  const agentLive = useAgentStore((s) => s.runs.some((r) => r.status === "running" || r.status === "applying"));
+  const running = useAgentStore((s) => s.runs.filter((r) => r.status === "running" || r.status === "applying").length);
   const phone = usePhone();
+  const wide = useMediaQuery("(min-width: 1180px)");
   const [hovered, setHovered] = useState<string | null>(null);
-  const [paused, setPaused] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  useAgentSwarm(rootRef, isClient);
+  const paused = !useThemeStore((s) => s.switches.drift);
+  const flip = useThemeStore((s) => s.flip);
+  const [leaving, setLeaving] = useState(false);
+  const { tasks, projects, open, overdue, activeProjects, storage, loading, storageLoading } = useWorkspace();
 
-  const uid = user?.id;
-  const tasksQ = useQuery({ queryKey: ["tasks", uid], queryFn: () => getTasks(uid!), enabled: !!uid });
-  const projectsQ = useQuery({ queryKey: ["projects", uid], queryFn: () => getProjects(uid!), enabled: !!uid });
-  const storageQ = useQuery({ queryKey: ["storage-quota", uid], queryFn: () => getStorageQuota(uid!), enabled: !!uid });
-
-  const tasks = tasksQ.data ?? [];
-  const projects = projectsQ.data ?? [];
-  const loading = !uid || tasksQ.isLoading || projectsQ.isLoading;
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const open = tasks.filter((t) => t.status !== "done");
-  const overdue = open.filter((t) => t.due_date && new Date(t.due_date) < today);
-  const inProgress = tasks.filter((t) => t.status === "in-progress");
-  const liveProjects = projects.filter((p) => p.status === "active");
-
-  const modules = useMemo(
-    () =>
-      BASE_MODULES.map((m) =>
-        m.id === "automation" ? { ...m, status: (agentLive ? "processing" : "online") as BoardModule["status"] } : m,
-      ),
-    [agentLive],
-  );
+  /** Each chip carries its own live number. */
+  const modules = useMemo(() => {
+    const dueSoon = open.filter((t) => t.due_date && !isOverdue(t)).length;
+    const values: Record<string, Partial<BoardModule>> = {
+      files: { value: storageLoading ? undefined : `${formatSize(storage)} used` },
+      copilot: { value: "Ask a question" },
+      projects: { value: loading ? undefined : `${activeProjects.length} active` },
+      tasks: { value: loading ? undefined : overdue.length ? `${overdue.length} overdue` : `${open.length} open`, alert: overdue.length > 0 },
+      analytics: { value: loading ? undefined : `${tasks.length - open.length} done` },
+      automation: { value: running ? `${running} running` : "Idle", status: running ? "processing" : "online" },
+      calendar: { value: loading ? undefined : `${dueSoon} coming up` },
+      config: { value: "Board colour" },
+    };
+    return BASE_MODULES.map((m) => ({ ...m, ...values[m.id] }));
+  }, [open, overdue, activeProjects, tasks, storage, running, loading, storageLoading]);
 
   const name =
     (user?.user_metadata?.name as string | undefined)?.split(" ")[0] ||
     (user?.is_anonymous ? "Guest" : user?.email?.split("@")[0]) ||
     "Developer";
 
-  const status = loading
-    ? "Reading your workspace…"
-    : overdue.length
-      ? `${overdue.length} overdue task${overdue.length === 1 ? "" : "s"} need attention.`
-      : "All systems operational.";
+  /** Everything laid over the board steps aside while the camera dives. */
+  const overlay = `transition-opacity duration-300 ${leaving ? "opacity-0" : ""}`;
 
   return (
-    <div ref={rootRef} className="page">
-      {/* Header: greeting left, search + clock right */}
-      <header className="mb-6 flex flex-col gap-4 md:mb-8 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0" data-swarm="text">
-          <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-4xl">
-            Welcome back, <span className="text-signal">{name}</span>
+    <div className="page max-w-none md:flex md:min-h-[calc(100dvh-92px)] md:flex-col">
+      <header className={`pointer-events-none relative z-10 flex items-start justify-between gap-8 ${overlay}`}>
+        <div className="min-w-0" data-build>
+          <h1 data-trace-target className="w-fit text-[clamp(1.75rem,0.95rem+2.9vw,3.25rem)] leading-[1.12] text-ink">
+            <TraceText draw signalFrom={14}>{`Welcome back, ${name}`}</TraceText>
           </h1>
-          <p className="mt-1.5 text-[15px] text-ink-2">{status}</p>
+          <p className="pointer-events-auto mt-2.5 max-w-[44ch] text-[17px] text-ink-2 sm:text-[19px]">
+            <Standing loading={loading} open={open.length} overdue={overdue.length} active={activeProjects.length} projects={projects.length} />
+          </p>
         </div>
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() => openCommand()}
-            data-swarm
-            className="hidden h-10 w-64 items-center gap-2.5 rounded-[var(--radius-sm)] border border-line bg-surface-1/80 px-3 text-left text-ink-3 transition-colors hover:border-line-strong hover:text-ink-2 md:flex"
-          >
-            <Search className="h-4 w-4" />
-            <span className="flex-1 font-mono text-[13px]">Search or run…</span>
-            <span className="kbd">⌘K</span>
-          </button>
+        <div className="pointer-events-auto hidden shrink-0 items-center gap-5 md:flex" data-build>
+          <SearchButton />
           {isClient && <Clock />}
         </div>
       </header>
 
-      {/* Four real readouts */}
-      <section aria-label="Workspace readouts" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <div data-swarm>
-          <StatTile label="Open tasks" icon={CheckSquare} value={open.length} accent={overdue.length > 0} loading={loading} />
-        </div>
-        <div data-swarm>
-          <StatTile label="In progress" icon={Activity} value={inProgress.length} loading={loading} />
-        </div>
-        <div data-swarm>
-          <StatTile label="Live projects" icon={FolderGit2} value={`${liveProjects.length}/${projects.length}`} loading={loading} />
-        </div>
-        <div data-swarm>
-          <StatTile label="Storage" icon={HardDrive} value={fmtBytes(storageQ.data?.used_bytes ?? 0)} loading={storageQ.isLoading} />
-        </div>
-      </section>
-
-      {/* System map: the stage */}
-      <section aria-labelledby="map-title" className="mt-8">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 id="map-title" className="font-mono text-base tracking-tight text-ink sm:text-lg">
-            <DecryptText text="SYSTEM_MAP" />
-          </h2>
-          <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-2 font-mono text-xs text-success sm:flex">
-              <Activity className="h-3.5 w-3.5" />
-              {phone ? "Tap a module to open it" : "Click a module to open it · drag to orbit"}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPaused((p) => !p)}
-              className="btn btn-ghost btn-icon btn-sm"
-              aria-pressed={paused}
-              aria-label={paused ? "Resume motion" : "Pause motion"}
-            >
-              {paused ? <Play /> : <Pause />}
-            </button>
-          </div>
-        </div>
-        <div
-          data-swarm
-          className="relative h-[min(62dvh,380px)] overflow-hidden rounded-[var(--radius-md)] border border-white/5 sm:h-[480px] md:h-[clamp(460px,calc(100dvh-330px),880px)]"
+      <section
+        aria-label="System map"
+        data-stage
+        className="relative -mx-[var(--gutter)] mt-3 h-[min(54dvh,460px)] sm:h-[58dvh] max-md:[mask-image:linear-gradient(transparent,#000_9%,#000_91%,transparent)] md:fixed md:inset-0 md:mx-0 md:mt-0 md:h-auto"
+      >
+        <SceneBoundary>
+          <MotherboardScene
+            modules={modules}
+            onNavigate={onNavigate}
+            onDive={() => setLeaving(true)}
+            hoveredModule={hovered}
+            setHoveredModule={setHovered}
+            compact={phone}
+            paused={paused}
+            inset={wide ? INSET_WIDE : phone ? INSET_PHONE : INSET_DESK}
+          />
+        </SceneBoundary>
+        <button
+          type="button"
+          onClick={() => flip("drift")}
+          className={`btn btn-ghost btn-icon absolute bottom-2 right-3 md:bottom-5 md:left-[126px] md:right-auto ${overlay}`}
+          aria-pressed={paused}
+          aria-label={paused ? "Resume motion" : "Pause motion"}
         >
-          <SceneBoundary>
-            <MotherboardScene
-              modules={modules}
-              onNavigate={onNavigate}
-              hoveredModule={hovered}
-              setHoveredModule={setHovered}
-              compact={phone}
-              paused={paused}
-            />
-          </SceneBoundary>
-        </div>
+          {paused ? <Play /> : <Pause />}
+        </button>
         {/* Keyboard and screen-reader route to every module on the board */}
         <nav aria-label="System map modules" className="sr-only">
           <ul>
@@ -183,17 +137,142 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
               <li key={m.id}>
                 <button type="button" onClick={() => onNavigate(m.screen)} onFocus={() => setHovered(m.id)} onBlur={() => setHovered(null)}>
                   {m.label}
+                  {m.value && `, ${m.value}`}
                 </button>
               </li>
             ))}
           </ul>
         </nav>
       </section>
+
+      <div className={`relative z-10 mt-5 md:mt-auto md:w-[348px] md:self-end md:pt-[52dvh] xl:pt-6 ${overlay}`}>
+        <NextUp tasks={open} loading={loading} />
+      </div>
     </div>
   );
 }
 
-/** Isolated so the 1s tick never re-renders the dashboard. */
+/* -------------------------------------------------------------------------- */
+
+/** How things stand, as one sentence whose numbers are links. */
+function Standing({
+  loading,
+  open,
+  overdue,
+  active,
+  projects,
+}: {
+  loading: boolean;
+  open: number;
+  overdue: number;
+  active: number;
+  projects: number;
+}) {
+  const link = "font-semibold text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-gold";
+  if (loading) return <>Reading your workspace…</>;
+  if (!open && !projects) return <>Nothing on the board yet. Pick a chip to get going.</>;
+  return (
+    <>
+      <Link href="/tasks" className={link}>
+        {open} open {open === 1 ? "task" : "tasks"}
+      </Link>
+      {overdue > 0 && (
+        <>
+          , <span className="font-semibold text-signal">{overdue} of them late</span>,
+        </>
+      )}{" "}
+      across{" "}
+      <Link href="/projects" className={link}>
+        {active} active {active === 1 ? "project" : "projects"}
+      </Link>
+      .
+    </>
+  );
+}
+
+/** The red plate: what to do next, with pads you can fill right here. */
+function NextUp({ tasks, loading }: { tasks: Task[]; loading: boolean }) {
+  const move = useMoveTask();
+  // A finished task keeps its place for a moment, so you see the pad fill
+  const [finishing, setFinishing] = useState<Task[]>([]);
+  const queue = nextUp([...tasks, ...finishing.filter((f) => !tasks.some((t) => t.id === f.id))]);
+  const shown = queue.slice(0, ON_PLATE);
+
+  const finish = (task: Task) => {
+    setFinishing((f) => [...f, task]);
+    void move(task, "done", `Done: ${task.title}`);
+    window.setTimeout(() => setFinishing((f) => f.filter((t) => t.id !== task.id)), 900);
+  };
+
+  return (
+    <section aria-labelledby="next-title" className="plate px-5 pb-3 pt-5 shadow-[var(--elevation-3)]" data-build>
+      <h2 id="next-title" className="font-trace text-[24px] leading-tight">
+        Next up
+      </h2>
+      {loading ? (
+        <div className="mt-4 space-y-3 pb-3" role="status" aria-label="Loading tasks">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="skeleton h-10" />
+          ))}
+        </div>
+      ) : shown.length === 0 ? (
+        <>
+          <p className="mt-2 text-plate-ink-2">No open tasks. Add one and it will wait here for you.</p>
+          <Link href="/tasks" className="btn btn-primary my-4">
+            Add a task
+          </Link>
+        </>
+      ) : (
+        <>
+          <ul className="mt-2.5">
+            {shown.map((task) => {
+              const done = finishing.some((f) => f.id === task.id);
+              const late = isOverdue(task);
+              const when = dueText(task);
+              return (
+                <li key={task.id} className="flex items-center border-t border-line first:border-t-0">
+                  <button
+                    type="button"
+                    onClick={() => finish(task)}
+                    disabled={done}
+                    className="-ml-3 grid h-14 w-12 shrink-0 place-items-center"
+                    aria-label={`Mark “${task.title}” done`}
+                  >
+                    <span className={`pad ${done ? "solder-flash" : ""}`} data-filled={done} />
+                  </button>
+                  <div className="min-w-0 flex-1 py-2.5">
+                    <p className={`truncate text-[16px] font-semibold leading-snug ${done ? "text-plate-ink-2 line-through" : ""}`}>{task.title}</p>
+                    {when && <p className={`text-[14.5px] leading-snug ${late ? "font-semibold text-gold" : "text-plate-ink-2"}`}>{when}</p>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <Link href="/tasks" className="flex h-12 items-center border-t border-line text-[15px] font-semibold underline-offset-4 hover:underline">
+            {queue.length > ON_PLATE ? `All ${tasks.length} open tasks` : "Open the task board"}
+          </Link>
+        </>
+      )}
+    </section>
+  );
+}
+
+function SearchButton() {
+  const openCommand = useUIStore((s) => s.openCommand);
+  return (
+    <button
+      type="button"
+      onClick={() => openCommand()}
+      className="flex h-11 w-56 items-center gap-2.5 rounded-[var(--radius-sm)] border border-line-strong bg-surface-1 px-3 text-left text-[15px] text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
+    >
+      <SearchIcon width={18} height={18} />
+      <span className="flex-1">Search or run</span>
+      <span className="font-mono text-[13px] text-ink-3">⌘K</span>
+    </button>
+  );
+}
+
+/** Isolated so the tick never re-renders the dashboard. */
 function Clock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -201,35 +280,29 @@ function Clock() {
     return () => window.clearInterval(id);
   }, []);
   return (
-    <div className="font-mono md:text-right" data-swarm="text">
-      <div className="text-2xl tabular-nums leading-none text-ink">
-        {now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" })}
-      </div>
-      <div className="mt-1.5 text-xs tabular-nums text-ink-3">
-        {now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
-      </div>
-    </div>
+    <time dateTime={now.toISOString()} className="block text-right font-trace text-ink">
+      <span className="block whitespace-nowrap text-[26px] leading-none">
+        {now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}
+      </span>
+      <span className="mt-1.5 block whitespace-nowrap font-sans text-[14.5px] leading-none text-ink-2">
+        {now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}
+      </span>
+    </time>
   );
 }
 
-function SceneFallback({ label }: { label: string }) {
-  return (
-    <div className="relative grid h-full w-full place-items-center overflow-hidden bg-[#0b0909]">
-      <div className="absolute inset-0 opacity-60 [background-image:linear-gradient(#2a1514_1px,transparent_1px),linear-gradient(90deg,#2a1514_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_at_center,#000_30%,transparent_75%)]" />
-      <div className="relative flex items-center gap-2 font-mono text-xs tracking-[0.14em] text-white/60">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ff3b30]" /> {label}
-      </div>
-    </div>
-  );
-}
-
-/** If WebGL fails (old GPU, blocked context) keep the page usable */
+/** If WebGL fails (old GPU, blocked context) the drawn board stays and the rail works. */
 class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   render() {
-    return this.state.failed ? <SceneFallback label="3D_MAP_UNAVAILABLE · use the rail to navigate" /> : this.props.children;
+    if (!this.state.failed) return this.props.children;
+    return (
+      <p className="grid h-full place-items-center px-6 text-center text-ink-2 md:pl-32">
+        The 3D board can&apos;t run on this device. The menu still goes everywhere.
+      </p>
+    );
   }
 }

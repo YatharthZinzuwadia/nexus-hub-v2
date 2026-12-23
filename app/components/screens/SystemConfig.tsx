@@ -1,352 +1,128 @@
-import { useState } from "react";
-import {
-  ArrowLeft,
-  Bell,
-  Lock,
-  Palette,
-  Globe,
-  Code,
-  Database,
-  Shield,
-  Terminal,
-} from "lucide-react";
+"use client";
 
-interface SystemConfigProps {
-  onNavigate: (screen: string) => void;
-}
+/**
+ * SYSTEM_CONFIG: the settings that exist, and only those. Colours are picked
+ * from three small boards; effects are DIP switches, the way a real board is
+ * configured. Everything applies at once and stays in this browser.
+ */
 
-const SystemConfig = ({ onNavigate }: SystemConfigProps) => {
-  const [notifications, setNotifications] = useState(true);
-  const [autoSave, setAutoSave] = useState(true);
-  const [twoFactor, setTwoFactor] = useState(false);
+import Link from "next/link";
+import { toast } from "sonner";
+import { PageHeader } from "../ui/kit";
+import { forgetBuilds } from "../effects/AgentBuild";
+import { useAuthStore } from "@/lib/store/auth-store";
+import { MASKS, useThemeStore, type BoardSwitch } from "@/lib/store/theme-store";
 
-  const settingsSections = [
-    {
-      title: "PREFERENCES",
-      icon: Palette,
-      settings: [
-        {
-          id: "theme",
-          label: "Color Theme",
-          value: "Terminal Black",
-          type: "select" as const,
-          options: ["Terminal Black", "Matrix Green", "Cyber Blue"],
-        },
-        {
-          id: "font",
-          label: "Monospace Font",
-          value: "IBM Plex Mono",
-          type: "select" as const,
-          options: ["IBM Plex Mono", "JetBrains Mono", "Fira Code"],
-        },
-        {
-          id: "fontSize",
-          label: "Font Size",
-          value: "14px",
-          type: "select" as const,
-          options: ["12px", "14px", "16px", "18px"],
-        },
-      ],
-    },
-    {
-      title: "NOTIFICATIONS",
-      icon: Bell,
-      settings: [
-        {
-          id: "emailNotif",
-          label: "Email Notifications",
-          value: notifications,
-          type: "toggle" as const,
-        },
-        {
-          id: "pushNotif",
-          label: "Push Notifications",
-          value: true,
-          type: "toggle" as const,
-        },
-        {
-          id: "soundEffects",
-          label: "Sound Effects",
-          value: true,
-          type: "toggle" as const,
-        },
-      ],
-    },
-    {
-      title: "SECURITY",
-      icon: Shield,
-      settings: [
-        {
-          id: "2fa",
-          label: "Two-Factor Auth",
-          value: twoFactor,
-          type: "toggle" as const,
-        },
-        {
-          id: "sessionTimeout",
-          label: "Session Timeout",
-          value: "30 minutes",
-          type: "select" as const,
-          options: ["15 minutes", "30 minutes", "1 hour", "Never"],
-        },
-        {
-          id: "loginHistory",
-          label: "Login History",
-          value: "View",
-          type: "button" as const,
-        },
-      ],
-    },
-    {
-      title: "DEVELOPER",
-      icon: Code,
-      settings: [
-        {
-          id: "autoSave",
-          label: "Auto Save",
-          value: autoSave,
-          type: "toggle" as const,
-        },
-        {
-          id: "debugMode",
-          label: "Debug Mode",
-          value: false,
-          type: "toggle" as const,
-        },
-        {
-          id: "apiKey",
-          label: "API Key",
-          value: "Manage",
-          type: "button" as const,
-        },
-      ],
-    },
-  ];
+const SWITCHES: { id: BoardSwitch; label: string; body: string }[] = [
+  { id: "lamp", label: "Copper light", body: "The copper under the paint shows around your pointer." },
+  { id: "build", label: "Agent build", body: "Agents put each page together the first time you open it." },
+  { id: "drift", label: "Moving board", body: "The 3D board on the dashboard sways slowly." },
+];
+
+export default function SystemConfig() {
+  const user = useAuthStore((s) => s.user);
+  const theme = useThemeStore();
 
   return (
-    <div className="relative w-full h-screen bg-background overflow-hidden">
-      {/* Grid pattern background */}
-      <div className="absolute inset-0 grid-pattern opacity-20" />
+    <div className="page">
+      <PageHeader title="SYSTEM_CONFIG" path="Changes apply straight away and are kept in this browser." />
 
-      {/* Header */}
-      <div className="relative z-10 border-b border-border/30 bg-background/80 backdrop-blur-xl">
-        <div className="max-w-[1600px] mx-auto px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <button
-                onClick={() => onNavigate("dashboard")}
-                className="p-2 hover:bg-secondary rounded-sm transition-colors"
-              >
-                <ArrowLeft
-                  className="w-5 h-5 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-              </button>
-              <div>
-                <h1
-                  className="text-xl text-foreground"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  SYSTEM_CONFIG
-                </h1>
-                <p
-                  className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  CORE_SETTINGS_v0.2.0
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2 px-3 py-1 bg-secondary border border-border/30 rounded-sm">
-              <Terminal className="w-4 h-4 text-primary" />
-              <span
-                className="text-muted-foreground text-xs"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                CONFIG MODE
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main content */}
-      <div className="relative z-10 max-w-[1200px] mx-auto px-8 py-8 h-[calc(100vh-80px)] overflow-y-auto">
-        <div className="space-y-6">
-          {settingsSections.map((section) => {
-            const Icon = section.icon;
+      <section aria-labelledby="colour" data-build>
+        <h2 id="colour" className="font-trace text-[23px] leading-tight text-ink">
+          Board colour
+        </h2>
+        <div role="group" aria-labelledby="colour" className="mt-4 grid gap-4 sm:grid-cols-3">
+          {MASKS.map((mask) => {
+            const on = theme.resolvedTheme === mask.id;
             return (
-              <div
-                key={section.title}
-                className="terminal-glass-strong rounded-sm border border-border/30 overflow-hidden"
+              <button
+                key={mask.id}
+                type="button"
+                data-theme={mask.id}
+                aria-pressed={on}
+                onClick={() => theme.setTheme(mask.id)}
+                className={`cut group relative h-[104px] overflow-hidden border bg-surface-0 text-left text-ink transition-colors sm:h-[190px] ${on ? "border-gold" : "border-line-strong hover:border-ink-3"}`}
               >
-                {/* Section header */}
-                <div className="px-6 py-4 bg-secondary border-b border-border/30 flex items-center space-x-3">
-                  <Icon className="w-5 h-5 text-primary" strokeWidth={1.5} />
-                  <h2
-                    className="text-sm text-foreground"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {section.title}
-                  </h2>
-                </div>
-
-                {/* Settings list */}
-                <div className="p-6 space-y-4">
-                  {section.settings.map((setting) => (
-                    <div
-                      key={setting.id}
-                      className="flex items-center justify-between py-3 border-b border-border/20 last:border-0"
-                    >
-                      <div className="flex-1">
-                        <label className="text-sm text-foreground block mb-1">
-                          {setting.label}
-                        </label>
-                        {setting.type !== "toggle" &&
-                          setting.type !== "button" && (
-                            <p
-                              className="text-xs text-muted-foreground"
-                              style={{ fontFamily: "var(--font-mono)" }}
-                            >
-                              Current: {String(setting.value)}
-                            </p>
-                          )}
-                      </div>
-
-                      <div className="ml-4">
-                        {setting.type === "toggle" && (
-                          <button
-                            onClick={() => {
-                              if (setting.id === "emailNotif")
-                                setNotifications(!notifications);
-                              if (setting.id === "2fa")
-                                setTwoFactor(!twoFactor);
-                              if (setting.id === "autoSave")
-                                setAutoSave(!autoSave);
-                            }}
-                            className={`relative w-12 h-6 rounded-sm transition-colors ${
-                              setting.value
-                                ? "bg-primary"
-                                : "bg-muted-foreground"
-                            }`}
-                          >
-                            <div
-                              className={`absolute top-1 w-4 h-4 bg-primary-foreground rounded-sm transition-transform ${
-                                setting.value ? "left-7" : "left-1"
-                              }`}
-                            />
-                          </button>
-                        )}
-
-                        {setting.type === "select" && (
-                          <select
-                            className="px-4 py-2 bg-secondary border border-border/30 rounded-sm text-foreground text-sm focus:outline-none focus:border-primary"
-                            style={{ fontFamily: "var(--font-mono)" }}
-                            defaultValue={String(setting.value)}
-                          >
-                            {setting.options?.map((option) => (
-                              <option key={option} value={option}>
-                                {option}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-
-                        {setting.type === "button" && (
-                          <button
-                            className="px-4 py-2 bg-secondary border border-border/30 rounded-sm text-muted-foreground hover:text-foreground hover:border-primary/50 transition-all text-sm"
-                            style={{ fontFamily: "var(--font-mono)" }}
-                          >
-                            {String(setting.value)}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+                <MiniBoard />
+                <span className="absolute bottom-4 left-5 flex items-center gap-3 font-trace text-[23px] leading-none">
+                  <span className="pad" data-filled={on} aria-hidden />
+                  {mask.label}
+                </span>
+              </button>
             );
           })}
-
-          {/* Danger zone */}
-          <div className="terminal-glass-strong rounded-sm border border-destructive/30 overflow-hidden">
-            <div className="px-6 py-4 bg-secondary border-b border-destructive/30 flex items-center space-x-3">
-              <Lock className="w-5 h-5 text-destructive" strokeWidth={1.5} />
-              <h2
-                className="text-sm text-destructive"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                DANGER_ZONE
-              </h2>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div className="flex items-center justify-between py-3">
-                <div>
-                  <label className="text-sm text-foreground block mb-1">
-                    Reset All Settings
-                  </label>
-                  <p className="text-xs text-muted-foreground">
-                    Restore all settings to factory defaults
-                  </p>
-                </div>
-                <button
-                  className="px-4 py-2 bg-transparent border border-destructive text-destructive rounded-sm hover:bg-destructive hover:text-destructive-foreground transition-all text-sm"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  Reset
-                </button>
-              </div>
-
-              <div className="flex items-center justify-between py-3 border-t border-border/20">
-                <div>
-                  <label className="text-sm text-foreground block mb-1">
-                    Delete Account
-                  </label>
-                  <p className="text-xs text-muted-foreground">
-                    Permanently delete your account and all data
-                  </p>
-                </div>
-                <button
-                  className="px-4 py-2 bg-transparent border border-destructive text-destructive rounded-sm hover:bg-destructive hover:text-destructive-foreground transition-all text-sm"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* System info footer */}
-          <div className="terminal-glass-strong p-6 rounded-sm border border-border/30">
-            <div
-              className="grid md:grid-cols-3 gap-4 text-sm"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              <div>
-                <div className="text-muted-foreground mb-1">Version</div>
-                <div className="text-foreground">v0.2.0</div>
-              </div>
-              <div>
-                <div className="text-muted-foreground mb-1">Build</div>
-                <div className="text-foreground">20251119.1337</div>
-              </div>
-              <div>
-                <div className="text-muted-foreground mb-1">Environment</div>
-                <div className="text-foreground">Production</div>
-              </div>
-            </div>
-            <div className="mt-4 pt-4 border-t border-border/30">
-              <p className="text-xs text-muted-foreground">
-                {"// “Programs must be written for people to read, and only incidentally for machines to execute.” — Harold Abelson"}
-              </p>
-            </div>
-          </div>
         </div>
+      </section>
+
+      <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
+        <section aria-labelledby="effects" data-build className="plate p-6 sm:p-8">
+          <h2 id="effects" className="font-trace text-[23px] leading-tight">
+            Effects
+          </h2>
+          <ul className="mt-3">
+            {SWITCHES.map((s) => {
+              const on = theme.switches[s.id];
+              return (
+                <li key={s.id} className="border-t border-line first:border-t-0">
+                  <button type="button" role="switch" aria-checked={on} onClick={() => theme.flip(s.id)} className="flex w-full items-center gap-6 py-4 text-left">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{s.label}</span>
+                      <span className="block text-plate-ink-2">{s.body}</span>
+                    </span>
+                    <span className="dip" data-on={on} aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <button
+            type="button"
+            className="btn btn-secondary mt-3"
+            disabled={!theme.switches.build}
+            onClick={() => {
+              forgetBuilds();
+              toast.success("The agents are ready. Open any page to watch them build it.");
+            }}
+          >
+            Build every page again
+          </button>
+        </section>
+
+        <section aria-labelledby="account" data-build className="panel p-6 sm:p-8">
+          <h2 id="account" className="font-trace text-[23px] leading-tight text-ink">
+            Account
+          </h2>
+          <p className="mt-3 break-words text-ink-2">
+            {user?.is_anonymous ? (
+              "You're looking around as a guest. Create an account to keep a workspace of your own."
+            ) : (
+              <>
+                Signed in as <span className="font-semibold text-ink">{user?.email ?? "…"}</span>
+              </>
+            )}
+          </p>
+          <Link href={user?.is_anonymous ? "/signup" : "/profile"} className="btn btn-secondary mt-5">
+            {user?.is_anonymous ? "Create account" : "Edit your profile"}
+          </Link>
+        </section>
       </div>
     </div>
   );
-};
+}
 
-export default SystemConfig;
+/** A corner of the board, painted in whichever mask surrounds it. */
+function MiniBoard() {
+  return (
+    <svg viewBox="0 0 320 190" preserveAspectRatio="xMaxYMin slice" className="absolute inset-0 h-full w-full" fill="none" aria-hidden>
+      <g stroke="var(--trace-lit)" strokeWidth="4" strokeLinejoin="round">
+        <path d="M-5 24H92L116 48H192M-5 42H84L108 66H192M-5 60H76L100 84H192M325 38H292L282 48H268M325 66H268M325 94H292L282 84H268" />
+      </g>
+      <path d="M204 34H258V98H192V46Z" fill="var(--signal-fill)" />
+      <g fill="var(--gold)">
+        {[45, 63, 81].map((y) => (
+          <path key={y} d={`M180 ${y}h12v6h-12zM258 ${y}h12v6h-12z`} />
+        ))}
+      </g>
+    </svg>
+  );
+}

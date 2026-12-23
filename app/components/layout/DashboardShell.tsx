@@ -1,11 +1,14 @@
 "use client";
 
 /**
- * DASHBOARD SHELL — the frame around every signed-in screen.
+ * DASHBOARD SHELL: the frame around every signed-in screen.
  *
- *  ≥768px  the original floating rail: icons only, expands over the page
- *          on hover or keyboard focus
- *  <768px  top bar + bottom tab bar (thumb reach) + full "More" sheet
+ *  ≥768px  the rail is a card-edge connector. Each destination has a copper
+ *          contact that plugs into the edge of the screen; a live trace runs
+ *          from the current one to the page title. Hover or keyboard focus
+ *          opens the rail over the page to show what's behind each contact.
+ *  <768px  the same connector turned on its side: a tab bar at the bottom,
+ *          and a "More" sheet with every destination
  *
  * The shell lives in app/(workspace)/layout.tsx, so it does not re-mount (or
  * re-animate) when moving between screens.
@@ -15,53 +18,61 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import {
-  Bot,
-  CheckSquare,
-  Command,
-  Cpu,
-  FolderGit2,
-  FolderOpen,
-  LayoutGrid,
-  LogOut,
-  Moon,
-  MoreHorizontal,
-  Search,
-  Sun,
-  Terminal as TerminalIcon,
-  User,
-  Workflow,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store/auth-store";
-import { useThemeStore } from "@/lib/store/theme-store";
 import { useUIStore } from "@/lib/store/ui-store";
 import { useAgentStore } from "@/lib/agent/store";
+import { formatSize, useWorkspace } from "@/lib/board/useWorkspace";
 import { useIsClient } from "@/hooks/useMediaQuery";
 import { useSpotlight } from "@/hooks/useSpotlight";
+import { useAgentBuild } from "../effects/AgentBuild";
+import { useGoKeys } from "@/hooks/useGoKeys";
+import { NAV_TARGETS } from "@/lib/agent/command";
 import { createClient } from "@/lib/supabase/client";
 import CommandBar from "../agent/CommandBar";
+import BoardField from "../board/BoardField";
+import TitleTrace from "../board/TitleTrace";
 import { EASE_DRAWER, useFocusTrap } from "../ui/kit";
+import { MaskSwitch } from "../ui/MaskSwitch";
+import { Logo, Mark, TraceText } from "../ui/TraceText";
+import {
+  AutomationIcon,
+  CoPilotIcon,
+  DashboardIcon,
+  DesignIcon,
+  FilesIcon,
+  MoreIcon,
+  ProfileIcon,
+  ProjectsIcon,
+  SearchIcon,
+  SignOutIcon,
+  TasksIcon,
+  type BoardIcon,
+} from "../ui/icons";
 
 interface NavItem {
   label: string;
+  /** Shorter name where the full one won't fit */
+  short?: string;
   href: string;
-  icon: LucideIcon;
+  icon: BoardIcon;
 }
 
 /** The original NexusHub order. */
 const NAV: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutGrid },
-  { label: "Files", href: "/files", icon: FolderOpen },
-  { label: "Co-Pilot", href: "/copilot", icon: Bot },
-  { label: "Projects", href: "/projects", icon: FolderGit2 },
-  { label: "Tasks", href: "/tasks", icon: CheckSquare },
-  { label: "Automation", href: "/agents", icon: Workflow },
-  { label: "Profile", href: "/profile", icon: User },
-  { label: "Design System", href: "/design", icon: Cpu },
+  { label: "Dashboard", href: "/dashboard", icon: DashboardIcon },
+  { label: "Files", href: "/files", icon: FilesIcon },
+  { label: "Co-Pilot", href: "/copilot", icon: CoPilotIcon },
+  { label: "Projects", href: "/projects", icon: ProjectsIcon },
+  { label: "Tasks", href: "/tasks", icon: TasksIcon },
+  { label: "Automation", href: "/agents", icon: AutomationIcon },
+  { label: "Profile", href: "/profile", icon: ProfileIcon },
+  { label: "Design System", short: "Design", href: "/design", icon: DesignIcon },
 ];
+
+/** "G then key" jump for each destination, shown in the open rail */
+const GO_KEY: Record<string, string> = Object.fromEntries(NAV_TARGETS.map((n) => [n.href, n.go.toUpperCase()]));
 
 /** The four destinations that earn a slot in the phone tab bar */
 const TAB_ITEMS = ["/dashboard", "/files", "/projects", "/tasks"].map((h) => NAV.find((i) => i.href === h)!);
@@ -73,27 +84,20 @@ const isActive = (pathname: string, href: string) => pathname === href || pathna
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const reduce = useReducedMotion();
+  const [open, setOpen] = useState(false);
   const openCommand = useUIStore((s) => s.openCommand);
-  // Runs live in localStorage, so badges wait for hydration to avoid a mismatch.
-  const isClient = useIsClient();
-  const liveCount = useAgentStore(
-    (s) => s.runs.filter((r) => r.status === "running" || r.status === "applying" || r.status === "awaiting-approval").length,
-  );
-  const agentBadge = isClient ? liveCount : 0;
 
   // Close the phone sheet and the rail whenever the route changes.
   const [lastPath, setLastPath] = useState(pathname);
   if (lastPath !== pathname) {
     setLastPath(pathname);
     setMoreOpen(false);
-    setExpanded(false);
+    setOpen(false);
   }
 
-  const handleLogout = async () => {
+  const signOut = async () => {
     try {
       await createClient().auth.signOut();
       toast.success("Signed out");
@@ -104,325 +108,273 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   };
 
   useSpotlight();
-  const isGuest = Boolean(user?.is_anonymous);
-  const displayName =
-    (user?.user_metadata?.name as string | undefined) || (isGuest ? "Guest" : user?.email?.split("@")[0]) || "Developer";
+  useAgentBuild(pathname);
+  useGoKeys(router.push);
+  const name =
+    (user?.user_metadata?.name as string | undefined) ||
+    (user?.is_anonymous ? "Guest" : user?.email?.split("@")[0]) ||
+    "Developer";
 
   return (
-    <div className="relative min-h-dvh bg-background text-foreground">
-      <a
-        href="#main"
-        className="btn btn-primary fixed left-3 top-3 z-[400] -translate-y-24 focus-visible:translate-y-0"
-      >
+    <div className="relative min-h-dvh text-ink">
+      <a href="#main" className="btn btn-primary fixed left-3 top-3 z-[400] -translate-y-24 focus-visible:translate-y-0">
         Skip to content
       </a>
 
-      {/* Ambient ground: a red key light, a faint dot grid fading out, grain on body */}
-      <div className="ambient" aria-hidden />
+      <BoardField />
+      <TitleTrace />
+      <Rail pathname={pathname} name={name} open={open} setOpen={setOpen} onSignOut={signOut} />
 
-      {/* ------------------------------------------------------------------ */}
-      {/* Desktop: the floating "neural link" rail. Expands over the page on */}
-      {/* hover or keyboard focus; never pushes content around.             */}
-      {/* ------------------------------------------------------------------ */}
-      <motion.aside
-        aria-label="Primary"
-        className="fixed bottom-4 left-4 top-4 z-40 hidden flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/60 shadow-2xl backdrop-blur-xl md:flex"
-        initial={false}
-        animate={{ width: expanded ? 248 : 80 }}
-        transition={reduce ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.35 }}
-        onPointerEnter={(e) => e.pointerType === "mouse" && setExpanded(true)}
-        onPointerLeave={() => setExpanded(false)}
-        onFocus={() => setExpanded(true)}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node)) setExpanded(false);
-        }}
-      >
-        <div
-          className="pointer-events-none absolute inset-0 opacity-10"
-          style={{
-            backgroundImage: "radial-gradient(circle at 2px 2px, rgba(255,255,255,0.15) 1px, transparent 0)",
-            backgroundSize: "24px 24px",
-          }}
-          aria-hidden
-        />
-        <span className="rail-scan pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-signal/60 to-transparent" aria-hidden />
-
-        <Link
-          href="/dashboard"
-          aria-label="NexusHub home"
-          className="relative flex h-20 shrink-0 items-center gap-3 border-b border-white/5 px-5"
-        >
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-signal/20 bg-signal/10">
-            <TerminalIcon className="h-5 w-5 text-signal" />
-          </span>
-          <span className={`min-w-0 transition-opacity duration-150 ${expanded ? "opacity-100" : "opacity-0"}`}>
-            <span className="block whitespace-nowrap font-mono text-sm font-bold leading-none tracking-[0.2em] text-ink">
-              NEXUS<span className="text-signal">HUB</span>
-            </span>
-            <span className="mt-1 block font-mono text-[9px] leading-none tracking-widest text-ink-3">SYSTEM.V2</span>
-          </span>
-        </Link>
-
-        <nav className="no-scrollbar relative flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden p-3">
-          <button
-            type="button"
-            onClick={() => openCommand()}
-            className="group relative flex h-12 w-full items-center rounded-xl border border-transparent text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
-            aria-label="Search or run a command (⌘K)"
-          >
-            <span className="flex w-14 shrink-0 justify-center">
-              <Search className="h-5 w-5 transition-colors group-hover:text-signal" />
-            </span>
-            <span className={`flex flex-1 items-center justify-between pr-3 transition-opacity duration-150 ${expanded ? "opacity-100" : "opacity-0"}`}>
-              <span className="whitespace-nowrap text-sm">Search</span>
-              <span className="kbd">⌘K</span>
-            </span>
-          </button>
-          <div className="mx-3 h-px bg-white/5" aria-hidden />
-          {NAV.map((item) => {
-            const active = isActive(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                aria-label={item.label}
-                className={`group relative flex h-12 items-center rounded-xl border transition-colors duration-200 active:scale-[0.98] ${
-                  active
-                    ? "border-signal/30 bg-signal/15 text-ink shadow-[0_0_20px_rgba(220,38,38,0.25)]"
-                    : "border-transparent text-ink-3 hover:bg-white/5 hover:text-ink"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="rail-active"
-                    className="absolute bottom-3 left-0 top-3 w-1 rounded-r-full bg-signal shadow-[0_0_10px_#DC2626]"
-                    transition={{ type: "spring", bounce: 0, duration: 0.35 }}
-                  />
-                )}
-                <span className="relative flex w-14 shrink-0 justify-center">
-                  <item.icon
-                    className={`h-5 w-5 transition-colors ${
-                      active ? "text-signal drop-shadow-[0_0_5px_rgba(220,38,38,0.8)]" : "group-hover:text-signal"
-                    }`}
-                  />
-                  {item.href === "/agents" && agentBadge > 0 && (
-                    <span className="absolute right-3 top-[-2px] h-2 w-2 rounded-full bg-signal ring-2 ring-black" />
-                  )}
-                </span>
-                <span
-                  className={`whitespace-nowrap text-sm font-medium transition-[opacity,transform] duration-200 ${
-                    expanded ? "translate-x-0 opacity-100" : "-translate-x-2 opacity-0"
-                  }`}
-                >
-                  {item.label}
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="relative border-t border-white/5 bg-black/20 p-3">
-          <div className="flex h-11 items-center">
-            <span className="flex w-14 shrink-0 justify-center">
-              <span className="h-2 w-2 rounded-full bg-success shadow-[0_0_10px_var(--success)]" aria-hidden />
-            </span>
-            <span className={`min-w-0 transition-opacity duration-150 ${expanded ? "opacity-100" : "opacity-0"}`}>
-              <span className="block truncate text-xs font-medium text-ink">{displayName}</span>
-              <span className="block font-mono text-[9px] uppercase tracking-wider text-ink-3">
-                {isGuest ? "Guest session" : "Online"}
-              </span>
-            </span>
-          </div>
-          <ThemeToggle expanded={expanded} />
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="group flex h-11 w-full items-center rounded-xl text-ink-3 transition-colors hover:bg-white/5 hover:text-signal"
-            aria-label="Sign out"
-          >
-            <span className="flex w-14 shrink-0 justify-center">
-              <LogOut className="h-4 w-4" />
-            </span>
-            <span className={`whitespace-nowrap text-xs font-medium transition-opacity duration-150 ${expanded ? "opacity-100" : "opacity-0"}`}>
-              Disconnect
-            </span>
-          </button>
-        </div>
-      </motion.aside>
-
-      {/* ------------------------------------------------------------------ */}
-      {/* Main column                                                        */}
-      {/* ------------------------------------------------------------------ */}
-      <div className="relative flex min-h-dvh flex-col md:pl-28">
+      <div className="relative flex min-h-dvh flex-col md:pl-[calc(var(--rail-inset)+var(--rail-w)+12px)]">
         {/* Phone top bar */}
-        <header className="material-bar sticky top-0 z-30 flex h-[var(--topbar-h)] items-center gap-2 border-b border-line px-4 pt-[env(safe-area-inset-top)] md:hidden">
-          <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5" aria-label="NexusHub home">
-            <span className="grid h-8 w-8 place-items-center rounded-lg border border-signal/20 bg-signal/10">
-              <TerminalIcon className="h-4 w-4 text-signal" />
-            </span>
-            <span className="truncate font-mono text-xs font-bold tracking-[0.2em] text-ink">
-              NEXUS<span className="text-signal">HUB</span>
-            </span>
+        <header className="sticky top-0 z-30 flex h-[calc(var(--topbar-h)+env(safe-area-inset-top))] items-center border-b border-line bg-surface-0 pl-4 pr-1.5 pt-[env(safe-area-inset-top)] md:hidden">
+          <Link href="/dashboard" aria-label="NexusHub home" className="flex h-11 items-center">
+            <Logo size={30} />
           </Link>
-          <div className="ml-auto flex items-center">
-            <button type="button" className="btn btn-ghost btn-icon" onClick={() => openCommand()} aria-label="Search or run a command">
-              <Search />
-            </button>
-          </div>
+          <button type="button" className="ml-auto grid h-11 w-11 place-items-center text-ink" onClick={() => openCommand()} aria-label="Search or run a command">
+            <SearchIcon width={22} height={22} />
+          </button>
         </header>
 
         <main
           id="main"
           tabIndex={-1}
-          className="flex-1 pb-[calc(var(--tabbar-h)+var(--safe-bottom)+24px)] pt-6 outline-none md:pb-10 md:pt-8"
+          className="flex-1 pb-[calc(var(--tabbar-h)+var(--safe-bottom)+28px)] pt-6 outline-none md:pb-14 md:pt-9"
         >
           {children}
         </main>
       </div>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* Phone tab bar                                                       */}
-      {/* ------------------------------------------------------------------ */}
-      <nav
-        aria-label="Primary"
-        className="material-bar fixed inset-x-0 bottom-0 z-40 border-t border-line pb-[var(--safe-bottom)] md:hidden"
-      >
-        <ul className="grid h-[var(--tabbar-h)] grid-cols-5">
-          {TAB_ITEMS.map((item) => {
-            const active = isActive(pathname, item.href);
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`relative flex h-full flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors active:scale-95 ${
-                    active ? "text-ink" : "text-ink-3"
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="tab-indicator"
-                      className="absolute top-0 h-[2px] w-8 rounded-full bg-signal shadow-[0_0_10px_#DC2626]"
-                      transition={{ type: "spring", bounce: 0, duration: 0.35 }}
-                    />
-                  )}
-                  <item.icon className={`h-5 w-5 ${active ? "text-signal" : ""}`} strokeWidth={active ? 2 : 1.75} />
-                  {item.label}
-                </Link>
-              </li>
-            );
-          })}
-          <li>
-            <button
-              type="button"
-              onClick={() => setMoreOpen(true)}
-              aria-expanded={moreOpen}
-              aria-controls="more-sheet"
-              className={`relative flex h-full w-full flex-col items-center justify-center gap-1 text-[10px] font-medium active:scale-95 ${
-                moreOpen ? "text-ink" : "text-ink-3"
-              }`}
-            >
-              <span className="relative">
-                <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} />
-                {agentBadge > 0 && (
-                  <span className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-signal ring-2 ring-surface-0" />
-                )}
-              </span>
-              More
-            </button>
-          </li>
-        </ul>
-      </nav>
-
+      <TabBar pathname={pathname} moreOpen={moreOpen} onMore={() => setMoreOpen(true)} />
       <AnimatePresence>
-        {moreOpen && (
-          <MoreSheet
-            pathname={pathname}
-            displayName={displayName}
-            isGuest={isGuest}
-            onClose={() => setMoreOpen(false)}
-            onLogout={handleLogout}
-          />
-        )}
+        {moreOpen && <MoreSheet pathname={pathname} name={name} onClose={() => setMoreOpen(false)} onSignOut={signOut} />}
       </AnimatePresence>
-
       <CommandBar />
     </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
+/* Desktop rail                                                               */
+/* -------------------------------------------------------------------------- */
 
-function Avatar({ name }: { name: string }) {
-  const initials = name
-    .split(/[\s._-]+/)
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+function Rail({
+  pathname,
+  name,
+  open,
+  setOpen,
+  onSignOut,
+}: {
+  pathname: string;
+  name: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  onSignOut: () => void;
+}) {
+  const reduce = useReducedMotion();
+  const openCommand = useUIStore((s) => s.openCommand);
+  const details = useNavDetails(open);
+  const facts = `whitespace-nowrap transition-opacity duration-150 ${open ? "opacity-100" : "opacity-0"}`;
+
   return (
-    <span className="mx-auto grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line-strong bg-surface-2 font-mono text-[11px] font-semibold text-ink xl:mx-0">
-      {initials}
-    </span>
+    <motion.aside
+      data-rail
+      aria-label="Primary"
+      className="fixed bottom-4 left-0 top-4 z-40 hidden md:block"
+      initial={false}
+      animate={{ width: open ? 274 : 110 }}
+      transition={reduce ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.32 }}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)}
+      onPointerLeave={() => setOpen(false)}
+      onFocus={(e) => e.target.matches(":focus-visible") && setOpen(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
+      }}
+    >
+      {/* The board itself starts where the contacts leave the screen edge */}
+      <div
+        className={`absolute inset-y-0 left-[var(--rail-inset)] right-0 border border-line-strong bg-surface-1 [--cut:18px] cut-2 transition-shadow duration-200 ${
+          open ? "shadow-[var(--elevation-3)]" : ""
+        }`}
+        aria-hidden
+      />
+
+      <div className="relative flex h-full flex-col overflow-hidden">
+        <Link href="/dashboard" aria-label="NexusHub home" className="flex h-[72px] shrink-0 items-center pl-[var(--rail-inset)]">
+          <span className="grid w-[88px] shrink-0 place-items-center">
+            <Mark size={38} />
+          </span>
+          <TraceText weight={104} signalFrom={5} className={`text-[21px] leading-none text-ink ${facts}`}>
+            NEXUSHUB
+          </TraceText>
+        </Link>
+
+        <nav className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-2">
+          {NAV.map((item) => {
+            const active = isActive(pathname, item.href);
+            return (
+              <div key={item.href}>
+                {/* The key notch: connectors have one so a card can't go in backwards */}
+                {item.href === "/profile" && (
+                  <div className="relative my-1.5 h-2" aria-hidden>
+                    <span className="absolute left-[var(--rail-inset)] top-0 h-2 w-4 border-y border-r border-line-strong bg-surface-0" />
+                  </div>
+                )}
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  aria-label={item.label}
+                  data-rail-active={active || undefined}
+                  className="group relative flex h-[58px] w-full items-center -outline-offset-4"
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="rail-active"
+                      className="absolute inset-y-[3px] left-[var(--rail-inset)] right-0 bg-signal-fill"
+                      transition={{ type: "spring", bounce: 0, duration: 0.32 }}
+                    />
+                  )}
+                  <span
+                    className={`absolute left-0 h-[26px] rounded-r-[2px] transition-[width,background-color] duration-200 ${
+                      active ? "w-[36px] bg-gold" : "w-[30px] bg-gold-deep group-hover:w-[34px] group-hover:bg-gold"
+                    }`}
+                    aria-hidden
+                  />
+                  <span
+                    className={`relative ml-[36px] grid w-[74px] shrink-0 justify-items-center gap-1 text-[12.5px] font-semibold leading-none transition-colors ${
+                      active ? "text-signal-ink" : "text-ink-2 group-hover:text-ink"
+                    }`}
+                  >
+                    <item.icon width={23} height={23} />
+                    {item.short ?? item.label}
+                  </span>
+                  <span
+                    className={`relative flex min-w-0 flex-1 items-center justify-between gap-2 pl-2 pr-3 text-[14.5px] ${facts} ${active ? "text-signal-ink" : "text-ink-2"}`}
+                    aria-hidden
+                  >
+                    <span className="truncate">{details[item.href]}</span>
+                    <span className={`font-mono text-[12.5px] ${active ? "" : "text-ink-3"}`}>G {GO_KEY[item.href]}</span>
+                  </span>
+                </Link>
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="shrink-0 pb-2.5 pl-[var(--rail-inset)]">
+          <button type="button" onClick={() => openCommand()} className="group flex h-11 w-full items-center text-ink-2 -outline-offset-4 hover:text-ink" aria-label="Search or run a command (⌘K)">
+            <span className="grid w-[88px] shrink-0 place-items-center">
+              <SearchIcon width={21} height={21} />
+            </span>
+            <span className={`flex flex-1 items-center justify-between pr-3 text-[14.5px] ${facts}`}>
+              Search <span className="font-mono text-[12.5px] text-ink-3">⌘K</span>
+            </span>
+          </button>
+          <div className="flex h-11 items-center">
+            <div className="grid w-[88px] shrink-0 place-items-center">
+              <MaskSwitch />
+            </div>
+            <span className={`text-[14.5px] text-ink-2 ${facts}`}>Board colour</span>
+          </div>
+          <button type="button" onClick={onSignOut} className="group flex h-11 w-full items-center text-ink-2 -outline-offset-4 hover:text-ink" aria-label="Sign out">
+            <span className="grid w-[88px] shrink-0 place-items-center">
+              <SignOutIcon width={21} height={21} />
+            </span>
+            <span className={`min-w-0 truncate pr-3 text-[14.5px] ${facts}`}>Sign out {name}</span>
+          </button>
+        </div>
+      </div>
+    </motion.aside>
   );
 }
 
-function ThemeToggle({ expanded }: { expanded: boolean }) {
-  const { resolvedTheme, setTheme } = useThemeStore();
-  const next = resolvedTheme === "dark" ? "light" : "dark";
+/** What each contact carries right now. Fetched the first time the rail opens. */
+function useNavDetails(open: boolean): Record<string, string> {
+  const [opened, setOpened] = useState(false);
+  if (open && !opened) setOpened(true);
+  const { open: tasks, overdue, activeProjects, storage, loading, storageLoading } = useWorkspace(opened);
+  const running = useAgentStore((s) => s.runs.filter((r) => r.status === "running" || r.status === "applying").length);
+  const waiting = useAgentStore((s) => s.runs.filter((r) => r.status === "awaiting-approval").length);
+  // Runs live in localStorage, so they wait for hydration to avoid a mismatch
+  const isClient = useIsClient();
+  return {
+    "/dashboard": "Every screen",
+    "/files": storageLoading ? "" : `${formatSize(storage)} used`,
+    "/copilot": "Ask a question",
+    "/projects": loading ? "" : `${activeProjects.length} active`,
+    "/tasks": loading ? "" : overdue.length ? `${overdue.length} overdue` : `${tasks.length} open`,
+    "/agents": !isClient ? "" : waiting ? `${waiting} to approve` : running ? `${running} running` : "Idle",
+    "/profile": "Your card",
+    "/design": "Components",
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Phone tab bar                                                              */
+/* -------------------------------------------------------------------------- */
+
+function TabBar({ pathname, moreOpen, onMore }: { pathname: string; moreOpen: boolean; onMore: () => void }) {
+  const elsewhere = !TAB_ITEMS.some((i) => isActive(pathname, i.href));
+  const slot = "relative flex h-[var(--tabbar-h)] w-full flex-col items-center gap-1 pt-2.5 text-[12.5px] max-[359px]:text-[11.5px] font-semibold leading-none transition-transform active:scale-95";
+  /** The contact runs off the bottom of the screen, under the home indicator */
+  const contact = (on: boolean) => (
+    <span className={`absolute -bottom-10 top-[54px] w-9 rounded-t-[2px] transition-colors ${on ? "bg-gold" : "bg-gold-deep"}`} aria-hidden />
+  );
   return (
-    <button
-      type="button"
-      onClick={() => setTheme(next)}
-      className="group flex h-11 w-full items-center rounded-xl text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
-      aria-label={`Switch to ${next} mode`}
-    >
-      <span className="flex w-14 shrink-0 justify-center">{resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</span>
-      <span className={`whitespace-nowrap text-xs font-medium transition-opacity duration-150 ${expanded ? "opacity-100" : "opacity-0"}`}>
-        {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
-      </span>
-    </button>
+    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 overflow-hidden border-t border-line-strong bg-surface-1 pb-[var(--safe-bottom)] md:hidden">
+      <ul className="grid grid-cols-5">
+        {TAB_ITEMS.map((item) => {
+          const active = isActive(pathname, item.href);
+          return (
+            <li key={item.href}>
+              <Link href={item.href} aria-current={active ? "page" : undefined} className={`${slot} ${active ? "text-ink" : "text-ink-2"}`}>
+                <item.icon width={23} height={23} className={active ? "text-signal" : ""} />
+                {item.label}
+                {contact(active)}
+              </Link>
+            </li>
+          );
+        })}
+        <li>
+          <button type="button" onClick={onMore} aria-expanded={moreOpen} aria-controls="more-sheet" className={`${slot} ${moreOpen || elsewhere ? "text-ink" : "text-ink-2"}`}>
+            <MoreIcon width={23} height={23} className={elsewhere ? "text-signal" : ""} />
+            More
+            {contact(moreOpen || elsewhere)}
+          </button>
+        </li>
+      </ul>
+    </nav>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Phone "More" sheet: every destination + account, slides from the tab bar   */
+/* Phone "More" sheet: every destination and the account                      */
 /* -------------------------------------------------------------------------- */
 
 function MoreSheet({
   pathname,
-  displayName,
-  isGuest,
+  name,
   onClose,
-  onLogout,
+  onSignOut,
 }: {
   pathname: string;
-  displayName: string;
-  isGuest: boolean;
+  name: string;
   onClose: () => void;
-  onLogout: () => void;
+  onSignOut: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useFocusTrap(ref, true, onClose);
-  const openCommand = useUIStore((s) => s.openCommand);
 
   return (
     <div className="fixed inset-0 z-[150] md:hidden">
-      <motion.div
-        className="scrim absolute inset-0"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-      />
+      <motion.div className="scrim absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
       <motion.div
         ref={ref}
         id="more-sheet"
         role="dialog"
         aria-modal="true"
         aria-label="All destinations"
-        className="material absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-[18px] pb-[calc(var(--safe-bottom)+16px)]"
+        className="material absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto px-5 pb-[calc(var(--safe-bottom)+16px)] [--cut:20px] cut"
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%", transition: { duration: 0.24, ease: EASE_DRAWER } }}
@@ -437,75 +389,33 @@ function MoreSheet({
         <div className="flex h-6 items-center justify-center" aria-hidden>
           <span className="h-1 w-10 rounded-full bg-line-strong" />
         </div>
-        <div className="flex items-center gap-3 px-5 pb-4">
-          <Avatar name={displayName} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-ink">{displayName}</p>
-            <p className="font-mono text-[10px] uppercase tracking-wider text-ink-3">
-              {isGuest ? "Guest session" : "Signed in"}
-            </p>
-          </div>
-          <button type="button" onClick={onClose} className="btn btn-ghost btn-icon" aria-label="Close menu">
+        <div className="flex items-center justify-between pb-3">
+          <TraceText className="text-[22px] text-ink">{name.length > 16 ? "MENU" : name}</TraceText>
+          <button type="button" onClick={onClose} className="btn btn-ghost btn-icon -mr-2" aria-label="Close menu">
             <X />
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            openCommand();
-          }}
-          className="mx-5 mb-4 flex h-12 w-[calc(100%-40px)] items-center gap-3 rounded-[var(--radius-sm)] border border-line bg-surface-2 px-4 text-sm text-ink-3"
-        >
-          <Command className="h-4 w-4" /> Search or run a command…
-        </button>
-
-        <ul className="grid grid-cols-2 gap-2 px-5 pb-4">
-          {NAV.map((item, i) => {
+        <ul className="grid grid-cols-2 gap-x-5 border-t border-line">
+          {NAV.map((item) => {
             const active = isActive(pathname, item.href);
             return (
-              <motion.li
-                key={item.href}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.06 + i * 0.025, duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
-              >
-                <Link
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`flex h-14 items-center gap-3 rounded-xl border px-3.5 text-sm transition-transform active:scale-[0.98] ${
-                    active ? "border-signal/40 bg-signal-soft text-ink" : "border-line bg-surface-2 text-ink-2"
-                  }`}
-                >
-                  <item.icon className={`h-[18px] w-[18px] ${active ? "text-signal" : ""}`} strokeWidth={1.75} />
+              <li key={item.href} className="border-b border-line">
+                <Link href={item.href} aria-current={active ? "page" : undefined} className={`flex h-[54px] items-center gap-3 font-semibold ${active ? "text-ink" : "text-ink-2"}`}>
+                  <item.icon width={22} height={22} className={active ? "text-signal" : ""} />
                   {item.label}
                 </Link>
-              </motion.li>
+              </li>
             );
           })}
         </ul>
 
-        <div className="flex gap-2 px-5 pt-2">
-          <ThemeToggleWide />
-        </div>
-        <div className="px-5 pt-3">
-          <button type="button" onClick={onLogout} className="btn btn-danger btn-lg w-full">
-            <LogOut /> Sign out
-          </button>
-        </div>
+        <p className="field-label mt-5">Board colour</p>
+        <MaskSwitch labels />
+        <button type="button" onClick={onSignOut} className="btn btn-secondary mt-5 w-full">
+          Sign out
+        </button>
       </motion.div>
     </div>
-  );
-}
-
-function ThemeToggleWide() {
-  const { resolvedTheme, setTheme } = useThemeStore();
-  const next = resolvedTheme === "dark" ? "light" : "dark";
-  return (
-    <button type="button" onClick={() => setTheme(next)} className="btn btn-secondary btn-lg w-full">
-      {resolvedTheme === "dark" ? <Sun /> : <Moon />}
-      {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
-    </button>
   );
 }

@@ -3,42 +3,25 @@
 /*
  * NEXUSHUB DESIGN SYSTEM
  * ----------------------------------------------------------------------------
- * One hue family (warm neutral, hue ≈ 20°) for every grey, one accent (signal
- * red) used sparingly, mono for labels/data, sans for reading. Everything a
- * component needs comes from the tokens below: never hardcode white/black
- * alphas in components, or light mode breaks.
+ * The interface is a circuit board. Four materials, one job each:
+ *
+ *   mask    the solder mask: page and panels (--surface-*)
+ *   silk    printed ink: text and hairlines (--ink-*, --line)
+ *   signal  current: what is live, selected or late (--signal)
+ *   copper  bare contacts: things you plug into or press (--gold)
+ *
+ * The theme is the colour of the solder mask: black, red or white. Never
+ * hardcode a colour in a component, or the other two masks break.
  */
 
-/* Expose tokens to Tailwind as utilities (bg-surface, border-line, text-ink-2 …) */
-@theme {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-info: var(--info);
+/* inline: utilities read the token where they are used, so .plate can swap it */
+@theme inline {
+  --color-background: var(--surface-0);
+  --color-foreground: var(--ink-1);
 
-  /* Surfaces, lines and ink: the vocabulary new components use */
   --color-surface: var(--surface-1);
   --color-surface-0: var(--surface-0);
   --color-surface-1: var(--surface-1);
-  --color-signal-ink: var(--signal-ink);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
   --color-line: var(--line);
@@ -47,25 +30,32 @@
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-signal: var(--signal);
+  --color-signal-fill: var(--signal-fill);
   --color-signal-soft: var(--signal-soft);
+  --color-signal-ink: var(--signal-ink);
+  --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-plate: var(--plate);
+  --color-plate-ink: var(--plate-ink);
+  --color-plate-ink-2: var(--plate-ink-2);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+}
 
-  --color-chart-1: hsl(var(--chart-1));
-  --color-chart-2: hsl(var(--chart-2));
-  --color-chart-3: hsl(var(--chart-3));
-  --color-chart-4: hsl(var(--chart-4));
-  --color-chart-5: hsl(var(--chart-5));
+@theme {
+  /* Faces come from next/font (app/fonts.ts) */
+  --font-sans: var(--font-reading-face), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-code-face), ui-monospace, "SFMono-Regular", monospace;
+  --font-trace: var(--font-trace-face), var(--font-code-face), ui-monospace, monospace;
 
-  /* Fonts come from next/font in app/layout.tsx */
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
+  /* Corners are nearly square; the cut corner (below) does the talking */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
 
-  /* Radius scale: controls < cards < dialogs. Sharp on purpose (dev tool). */
-  --radius-xs: 3px;
-  --radius-sm: 5px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-
-  /* Motion: one easing family, one duration scale */
+  /* Motion: one easing family */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -75,174 +65,191 @@
 }
 
 /* ---------------------------------------------------------------------------
- * DARK (default)
+ * BLACK MASK (default)
  * ------------------------------------------------------------------------- */
-:root {
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Raw neutrals, tinted toward the accent hue so greys never look "dead" */
-  --surface-0: oklch(0.135 0.004 20); /* page */
-  --surface-1: oklch(0.168 0.005 20); /* cards, panels */
-  --surface-2: oklch(0.205 0.006 20); /* raised, hover, inputs */
-  --surface-3: oklch(0.255 0.007 20); /* pressed, selected */
-  --line: oklch(0.96 0.01 20 / 0.08);
-  --line-strong: oklch(0.96 0.01 20 / 0.16);
-  --ink-1: oklch(0.955 0.004 20);
-  --ink-2: oklch(0.74 0.008 20);
-  --ink-3: oklch(0.58 0.008 20);
+  --surface-0: oklch(0.155 0.006 35); /* the board */
+  --surface-1: oklch(0.192 0.007 35); /* panels */
+  --surface-2: oklch(0.232 0.008 35); /* inputs, menus, hover */
+  --surface-3: oklch(0.285 0.01 35); /* pressed, selected */
+  --line: oklch(0.95 0.01 60 / 0.11);
+  --line-strong: oklch(0.95 0.01 60 / 0.24);
+  --ink-1: oklch(0.955 0.008 85);
+  --ink-2: oklch(0.785 0.01 70);
+  --ink-3: oklch(0.665 0.012 60);
 
-  --signal: oklch(0.645 0.215 25.5); /* the one accent */
-  --signal-strong: oklch(0.7 0.2 25.5);
-  --signal-soft: oklch(0.645 0.215 25.5 / 0.14);
-  --signal-ink: oklch(0.985 0.01 20);
+  /* --signal is for lines and text on the mask, --signal-fill for solid areas */
+  --signal: oklch(0.675 0.215 28);
+  --signal-fill: oklch(0.56 0.215 27.5);
+  --signal-strong: oklch(0.61 0.22 27.5);
+  --signal-soft: oklch(0.675 0.215 28 / 0.15);
+  --signal-ink: oklch(0.99 0.008 60);
+  --late: var(--signal); /* pads and pins of late tasks */
 
-  --success: oklch(0.74 0.17 150);
-  --warning: oklch(0.8 0.15 75);
-  --info: oklch(0.72 0.12 240);
+  --gold: oklch(0.83 0.1 86);
+  --gold-deep: oklch(0.6 0.085 76);
+  --gold-ink: oklch(0.2 0.03 70);
 
-  /* Legacy names (older screens still read these) mapped onto the tokens */
-  --terminal-black: var(--surface-0);
-  --void-black: var(--surface-1);
-  --carbon-black: var(--surface-2);
-  --obsidian: var(--surface-2);
-  --charcoal: var(--surface-3);
-  --error-red: var(--signal);
-  --highlight-red: var(--signal);
-  --dark-red: oklch(0.45 0.16 25.5);
-  --dim-red: oklch(0.38 0.13 25.5);
-  --white: var(--ink-1);
-  --ghost-white: var(--ink-1);
-  --light-gray: var(--ink-1);
-  --medium-gray: var(--ink-2);
-  --dark-gray: var(--ink-3);
-  --darker-gray: oklch(0.42 0.008 20);
-  --slate: oklch(0.34 0.008 20);
+  /* The plate: one block of solid mask colour per screen, for what matters now */
+  --plate: oklch(0.44 0.168 27.5);
+  --plate-2: oklch(0.385 0.148 27.5);
+  --plate-line: oklch(0.99 0.02 40 / 0.2);
+  --plate-ink: oklch(0.985 0.01 60);
+  --plate-ink-2: oklch(0.885 0.05 40);
 
-  --background: var(--surface-0);
-  --foreground: var(--ink-1);
-  --card: var(--surface-1);
-  --card-foreground: var(--ink-1);
-  --popover: var(--surface-2);
-  --popover-foreground: var(--ink-1);
-  --primary: var(--signal);
-  --primary-foreground: var(--signal-ink);
-  --secondary: var(--surface-2);
-  --secondary-foreground: var(--ink-1);
-  --muted: var(--surface-2);
-  --muted-foreground: var(--ink-2);
-  --accent: var(--signal);
-  --accent-foreground: var(--signal-ink);
-  --destructive: var(--signal);
-  --destructive-foreground: var(--signal-ink);
-  --border: var(--line-strong);
-  --input: var(--surface-2);
-  --input-background: var(--surface-2);
-  --switch-background: var(--surface-3);
-  --ring: var(--signal);
-  --radius: 0.3125rem;
+  --success: oklch(0.78 0.14 150);
+  --warning: oklch(0.81 0.135 75);
+  --info: oklch(0.76 0.09 235);
 
-  --glass-bg: oklch(0.168 0.005 20 / 0.72);
-  --glass-strong-bg: oklch(0.168 0.005 20 / 0.9);
-  /* Floating material: dark smoked glass, a lit top edge and a tinted drop */
-  --material-tint: oklch(0.19 0.007 20 / 0.74);
-  --material-edge: oklch(1 0 0 / 0.09);
-  --material-highlight: oklch(1 0 0 / 0.07);
-  --material-shadow: 0 32px 80px -24px oklch(0.02 0.01 20 / 0.85), 0 12px 24px -12px oklch(0.02 0.01 20 / 0.6);
-  --scrim: oklch(0.06 0.01 20 / 0.55);
-  --panel-top: oklch(1 0 0 / 0.028);
-  --glass-border: var(--line);
-  --grid-color: oklch(0.96 0.01 20 / 0.05);
+  /* Copper under the mask, for the drawn board behind every screen */
+  --trace: oklch(0.2 0.008 38);
+  --trace-lit: oklch(0.262 0.012 40);
 
-  /* Shadows tinted with the page hue, never pure black on colour */
-  --elevation-1: 0 1px 2px oklch(0.05 0.01 20 / 0.5);
-  --elevation-2: 0 6px 16px -6px oklch(0.05 0.01 20 / 0.6);
-  --elevation-3: 0 24px 48px -16px oklch(0.03 0.01 20 / 0.75);
-  --glow-red: 0 0 0 1px var(--signal-soft), 0 8px 24px -8px oklch(0.645 0.215 25.5 / 0.45);
-  --glow-red-strong: 0 0 40px oklch(0.645 0.215 25.5 / 0.45);
+  /* Behind the 3D board; MASK_LOOK in MotherboardScene uses the same value */
+  --stage: #070505;
 
-  --chart-1: 4 80% 58%;
-  --chart-2: 150 55% 50%;
-  --chart-3: 38 90% 60%;
-  --chart-4: 200 70% 55%;
-  --chart-5: 0 0% 70%;
-
-  /* Layout rhythm */
-  --gutter: clamp(16px, 2.4vw, 40px);
-  --content-max: 1560px;
-  --shell-rail: 76px;
-  --shell-wide: 248px;
-  --topbar-h: 56px;
-  --tabbar-h: 64px;
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --scrim: oklch(0.07 0.01 30 / 0.78);
+  --shadow: oklch(0.03 0.012 30);
 }
 
-/* Wide monitors: let the workspace use more of the screen */
+/* ---------------------------------------------------------------------------
+ * RED MASK: the accent turns to copper, because red is now the ground
+ * ------------------------------------------------------------------------- */
+[data-theme="red"] {
+  color-scheme: dark;
+
+  --surface-0: oklch(0.36 0.142 27);
+  --surface-1: oklch(0.318 0.124 27);
+  --surface-2: oklch(0.402 0.15 27);
+  --surface-3: oklch(0.465 0.165 27.5);
+  --line: oklch(0.99 0.02 50 / 0.18);
+  --line-strong: oklch(0.99 0.02 50 / 0.36);
+  --ink-1: oklch(0.985 0.01 70);
+  --ink-2: oklch(0.905 0.035 50);
+  --ink-3: oklch(0.835 0.055 45);
+
+  --signal: oklch(0.89 0.1 88);
+  --signal-fill: oklch(0.89 0.1 88);
+  --signal-strong: oklch(0.94 0.08 90);
+  --signal-soft: oklch(0.89 0.1 88 / 0.17);
+  --signal-ink: oklch(0.27 0.1 27);
+  --late: var(--ink-1); /* signal is copper here, so late must differ from it */
+
+  --gold: oklch(0.88 0.1 88);
+  --gold-deep: oklch(0.69 0.1 70);
+
+  --plate: oklch(0.17 0.022 28);
+  --plate-2: oklch(0.22 0.03 28);
+  --plate-line: oklch(0.99 0.02 40 / 0.14);
+  --plate-ink: oklch(0.975 0.01 60);
+  --plate-ink-2: oklch(0.8 0.03 45);
+
+  --success: oklch(0.88 0.12 150);
+  --warning: oklch(0.88 0.12 80);
+  --info: oklch(0.88 0.06 235);
+
+  --trace: oklch(0.402 0.155 27.5);
+  --trace-lit: oklch(0.45 0.165 28);
+
+  --stage: #1c0405;
+  --scrim: oklch(0.16 0.06 27 / 0.8);
+  --shadow: oklch(0.13 0.06 27);
+}
+
+/* ---------------------------------------------------------------------------
+ * WHITE MASK
+ * ------------------------------------------------------------------------- */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --surface-0: oklch(0.945 0.004 95);
+  --surface-1: oklch(0.985 0.002 95);
+  --surface-2: oklch(0.915 0.005 90);
+  --surface-3: oklch(0.87 0.007 85);
+  --line: oklch(0.2 0.01 60 / 0.15);
+  --line-strong: oklch(0.2 0.01 60 / 0.34);
+  --ink-1: oklch(0.2 0.012 40);
+  --ink-2: oklch(0.385 0.014 45);
+  --ink-3: oklch(0.48 0.014 50);
+
+  --signal: oklch(0.525 0.205 27.5);
+  --signal-fill: oklch(0.525 0.205 27.5);
+  --signal-strong: oklch(0.475 0.195 27.5);
+  --signal-soft: oklch(0.525 0.205 27.5 / 0.11);
+  --signal-ink: oklch(0.99 0.006 60);
+  --late: var(--signal);
+
+  --gold: oklch(0.72 0.115 80);
+  --gold-deep: oklch(0.57 0.095 72);
+
+  --plate: oklch(0.5 0.19 27.5);
+  --plate-2: oklch(0.445 0.17 27.5);
+
+  --success: oklch(0.5 0.13 150);
+  --warning: oklch(0.52 0.12 62);
+  --info: oklch(0.5 0.1 240);
+
+  --trace: oklch(0.912 0.005 90);
+  --trace-lit: oklch(0.985 0.002 95);
+
+  --stage: #e9e7e2;
+  --scrim: oklch(0.25 0.012 50 / 0.55);
+  --shadow: oklch(0.35 0.03 50);
+}
+
+/* Derived from the mask, so all three themes share one definition */
+:root,
+[data-theme] {
+  --ring: var(--signal);
+  --elevation-1: 0 1px 2px color-mix(in oklch, var(--shadow) 40%, transparent);
+  --elevation-2: 0 10px 24px -12px color-mix(in oklch, var(--shadow) 75%, transparent);
+  --elevation-3: 0 36px 72px -28px color-mix(in oklch, var(--shadow) 90%, transparent), 0 10px 24px -14px color-mix(in oklch, var(--shadow) 70%, transparent);
+}
+
+/* Layout rhythm */
+:root {
+  --gutter: clamp(16px, 2.6vw, 44px);
+  --content-max: 1480px;
+  --rail-inset: 22px; /* how far the contacts reach from the screen edge */
+  --rail-w: 88px;
+  --rail-open: 252px;
+  --topbar-h: 56px;
+  --tabbar-h: 70px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --cut: 12px; /* the pin-1 corner */
+}
+/* Without bevelled corners a 12px cut would read as one round corner */
+@supports not (corner-shape: bevel) {
+  :root {
+    --cut: 3px;
+  }
+}
 @media (min-width: 2200px) {
   :root {
     --content-max: 1880px;
   }
 }
 
-/* ---------------------------------------------------------------------------
- * LIGHT
- * ------------------------------------------------------------------------- */
-[data-theme="light"] {
-  color-scheme: light;
-
-  --surface-0: oklch(0.982 0.003 20);
-  --surface-1: oklch(1 0 0);
-  --surface-2: oklch(0.958 0.004 20);
-  --surface-3: oklch(0.925 0.005 20);
-  --line: oklch(0.25 0.01 20 / 0.09);
-  --line-strong: oklch(0.25 0.01 20 / 0.17);
-  --ink-1: oklch(0.2 0.01 20);
-  --ink-2: oklch(0.43 0.012 20);
-  --ink-3: oklch(0.56 0.012 20);
-
-  --signal: oklch(0.565 0.215 26);
-  --signal-strong: oklch(0.52 0.21 26);
-  --signal-soft: oklch(0.565 0.215 26 / 0.1);
-  --signal-ink: oklch(0.99 0.005 20);
-
-  --success: oklch(0.58 0.16 150);
-  --warning: oklch(0.64 0.15 65);
-  --info: oklch(0.55 0.14 245);
-
-  --darker-gray: oklch(0.7 0.01 20);
-  --slate: oklch(0.8 0.008 20);
-
-  --glass-bg: oklch(1 0 0 / 0.75);
-  --glass-strong-bg: oklch(1 0 0 / 0.92);
-  --material-tint: oklch(1 0 0 / 0.78);
-  --material-edge: oklch(0.25 0.01 20 / 0.12);
-  --material-highlight: oklch(1 0 0 / 0.9);
-  --material-shadow: 0 32px 80px -24px oklch(0.3 0.02 20 / 0.3), 0 12px 24px -12px oklch(0.3 0.02 20 / 0.18);
-  --scrim: oklch(0.3 0.01 20 / 0.28);
-  --panel-top: oklch(1 0 0 / 0.6);
-  --grid-color: oklch(0.25 0.01 20 / 0.06);
-
-  --elevation-1: 0 1px 2px oklch(0.3 0.02 20 / 0.08);
-  --elevation-2: 0 6px 16px -6px oklch(0.3 0.02 20 / 0.14);
-  --elevation-3: 0 24px 48px -16px oklch(0.3 0.02 20 / 0.22);
-  --glow-red: 0 0 0 1px var(--signal-soft), 0 8px 24px -10px oklch(0.565 0.215 26 / 0.35);
-  --glow-red-strong: 0 0 32px oklch(0.565 0.215 26 / 0.3);
-}
-
-/* Theme switch: a short colour cross-fade (Apple: ease brightness jumps). */
+/* Changing the mask: one short cross-fade instead of a jump */
 .theme-transition body,
 .theme-transition body * {
   transition:
-    background-color 240ms ease,
-    color 240ms ease,
-    border-color 240ms ease !important;
+    background-color 260ms ease,
+    color 260ms ease,
+    border-color 260ms ease,
+    fill 260ms ease,
+    stroke 260ms ease !important;
 }
 
 /* ---------------------------------------------------------------------------
  * BASE
  * ------------------------------------------------------------------------- */
 @layer base {
-  /* Grid children may shrink below their content (long names truncate
-     instead of pushing the page wider than the screen). */
+  /* Grid children may shrink below their content, so long names truncate
+     instead of pushing the page wider than the screen */
   .grid > * {
     min-width: 0;
   }
@@ -254,30 +261,27 @@
     scrollbar-gutter: stable;
     scrollbar-color: var(--surface-3) transparent;
     scrollbar-width: thin;
+    background: var(--surface-0);
+  }
+
+  /* The 3D board runs to the window's edge, the scrollbar's lane included */
+  html:has([data-stage]) {
+    background: var(--stage);
+  }
+  /* A dialog's scrim can't reach that lane, so the lane dims itself */
+  html:has([aria-modal="true"]) {
+    background: linear-gradient(var(--scrim), var(--scrim)), var(--surface-0);
   }
 
   body {
-    background-color: var(--background);
-    color: var(--foreground);
+    background-color: var(--surface-0);
+    color: var(--ink-1);
     font-family: var(--font-sans);
-    font-size: 14.5px;
-    line-height: 1.55;
-    letter-spacing: -0.006em;
+    font-size: 16px;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100dvh;
-  }
-
-  /* Fine film grain over everything — kills banding in the dark gradients */
-  body::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    opacity: 0.035;
-    pointer-events: none;
-    z-index: 9998;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    background-size: 256px 256px;
   }
 
   h1,
@@ -285,9 +289,7 @@
   h3,
   h4 {
     text-wrap: balance;
-    letter-spacing: -0.015em;
   }
-
   p {
     text-wrap: pretty;
   }
@@ -299,21 +301,18 @@
     font-family: var(--font-mono);
   }
 
-  /* Numbers that line up and a zero that can't be read as an O */
   .font-mono,
   code,
   pre,
   kbd,
-  time,
-  .tnum {
+  time {
     font-variant-numeric: tabular-nums slashed-zero;
   }
 
-  /* Keep the focus ring; restyle it in the accent */
+  /* Keep the focus ring; restyle it in the signal colour */
   :focus-visible {
-    outline: 2px solid var(--signal);
-    outline-offset: 2px;
-    border-radius: var(--radius-xs);
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
   }
 
   button,
@@ -324,11 +323,9 @@
     cursor: pointer;
     touch-action: manipulation;
   }
-
   button:disabled {
     cursor: not-allowed;
   }
-
   /* Long-press on a button shouldn't select its label on phones */
   button {
     -webkit-user-select: none;
@@ -345,7 +342,7 @@
   }
 
   ::selection {
-    background: var(--signal);
+    background: var(--signal-fill);
     color: var(--signal-ink);
   }
 
@@ -358,10 +355,10 @@
 }
 
 /* ---------------------------------------------------------------------------
- * COMPONENT CLASSES — the shared button, field, panel and label language
+ * COMPONENTS
  * ------------------------------------------------------------------------- */
 @layer components {
-  /* Page container: same left/right edge on every screen */
+  /* Same left and right edge on every screen */
   .page {
     width: 100%;
     max-width: var(--content-max);
@@ -369,111 +366,89 @@
     padding-inline: var(--gutter);
   }
 
-  .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    line-height: 1;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--ink-3);
+  /* Pin 1: chips mark their first pin with a cut corner, so everything that
+     holds content here does too. .cut-2 also cuts the opposite corner. */
+  .cut {
+    border-radius: var(--radius-sm);
+    border-top-left-radius: var(--cut);
+    corner-top-left-shape: bevel;
+  }
+  .cut-2 {
+    border-radius: var(--radius-sm);
+    border-top-left-radius: var(--cut);
+    border-bottom-right-radius: var(--cut);
+    corner-top-left-shape: bevel;
+    corner-bottom-right-shape: bevel;
   }
 
+  /* Type ------------------------------------------------------------------- */
   .display {
-    font-size: clamp(1.75rem, 1.1rem + 2.2vw, 3rem);
-    line-height: 1.04;
-    letter-spacing: -0.03em;
-    font-weight: 600;
+    font-family: var(--font-trace);
+    font-size: clamp(1.625rem, 0.9rem + 3.1vw, 3.25rem);
+    line-height: 1.12;
+    font-weight: 400;
   }
-
   .title {
-    font-size: clamp(1.375rem, 1.05rem + 1.1vw, 2rem);
-    line-height: 1.1;
-    letter-spacing: -0.022em;
-    font-weight: 600;
+    font-family: var(--font-trace);
+    font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
+    line-height: 1.2;
+    font-weight: 400;
   }
 
-  /* Panels: flat surfaces with a hairline, no default glass */
-  .panel {
-    background: linear-gradient(180deg, var(--panel-top), transparent 120px), var(--surface-1);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    box-shadow: inset 0 1px 0 var(--panel-top);
-  }
-
+  /* Surfaces --------------------------------------------------------------- */
+  .panel,
   .panel-raised {
-    background: linear-gradient(180deg, var(--panel-top), transparent 160px), var(--surface-1);
+    background: var(--surface-1);
     border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    box-shadow:
-      inset 0 1px 0 var(--panel-top),
-      var(--elevation-2);
+    border-radius: var(--radius-sm);
+    border-top-left-radius: var(--cut);
+    corner-top-left-shape: bevel;
+  }
+  .panel-raised {
+    box-shadow: var(--elevation-2);
   }
 
-  /* Floating material for dialogs, sheets, menus and the command bar:
-     smoked glass over a blurred page, a lit top edge, a red hairline of
-     signal across the top, a tinted drop shadow and fine grain. */
+  /* One per screen: the thing that matters now, on solid mask colour. Text
+     tokens are swapped so every component inside stays readable. */
+  .plate {
+    --surface-0: var(--plate);
+    --surface-1: var(--plate-2);
+    --surface-2: var(--plate-2);
+    --surface-3: color-mix(in oklch, var(--plate-2) 82%, var(--plate-ink));
+    --line: var(--plate-line);
+    --line-strong: color-mix(in oklch, var(--plate-ink) 42%, transparent);
+    --ink-1: var(--plate-ink);
+    --ink-2: var(--plate-ink-2);
+    --ink-3: var(--plate-ink-2);
+    --ring: var(--plate-ink);
+    --signal: var(--gold);
+    --late: var(--plate-ink);
+    --signal-soft: color-mix(in oklch, var(--gold) 20%, transparent);
+    --warning: var(--gold);
+    background: var(--plate);
+    color: var(--plate-ink);
+    border-radius: var(--radius-sm);
+    border-top-left-radius: calc(var(--cut) * 1.5);
+    corner-top-left-shape: bevel;
+  }
+  /* On the white and black masks --gold must stay bright on red */
+  [data-theme="light"] .plate {
+    --gold: oklch(0.88 0.095 88);
+    --gold-deep: oklch(0.72 0.1 60);
+  }
+
+  /* Anything that floats is solid: nothing shows through a dialog or a menu */
   .material {
-    position: relative;
-    isolation: isolate;
-    background: var(--material-tint);
-    -webkit-backdrop-filter: blur(28px) saturate(150%);
-    backdrop-filter: blur(28px) saturate(150%);
-    border: 1px solid var(--material-edge);
-    box-shadow:
-      inset 0 1px 0 var(--material-highlight),
-      var(--material-shadow);
+    background: var(--surface-1);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--elevation-3);
   }
-  .material::before {
-    content: "";
-    position: absolute;
-    inset: -1px -1px auto;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, oklch(0.645 0.215 25.5 / 0.7) 30%, oklch(0.7 0.2 25.5 / 0.9) 50%, oklch(0.645 0.215 25.5 / 0.7) 70%, transparent);
-    pointer-events: none;
-    z-index: 2;
-  }
-  .material::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    z-index: -1;
-    opacity: 0.05;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-  /* Menus are small: no hairline, lighter blur */
-  .material-menu::before {
-    display: none;
-  }
-
-  /* The page behind a modal: dimmed and softly out of focus */
   .scrim {
     background: var(--scrim);
-    -webkit-backdrop-filter: blur(6px) saturate(120%);
-    backdrop-filter: blur(6px) saturate(120%);
   }
 
-  @media (prefers-reduced-transparency: reduce) {
-    .material {
-      background: var(--surface-2);
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-    .scrim {
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-  }
-  @media (prefers-contrast: more) {
-    .material {
-      background: var(--surface-1);
-      border-color: var(--line-strong);
-    }
-  }
-
-  /* Spotlight: a soft red glow on a card's edge that follows the pointer.
-     --mx/--my are written straight to the hovered element (no re-render). */
+  /* The copper lamp on an edge: a panel's outline is exposed gold near the
+     pointer. --mx/--my are written straight to the element (useSpotlight). */
   .spot {
     position: relative;
   }
@@ -481,13 +456,14 @@
     .spot::after {
       content: "";
       position: absolute;
-      inset: 0;
+      inset: -1px;
       border-radius: inherit;
+      corner-shape: inherit;
       padding: 1px;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 240ms ease;
-      background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), oklch(0.72 0.2 25.5 / 0.95), oklch(0.645 0.215 25.5 / 0.35) 40%, transparent 72%);
+      transition: opacity 200ms ease;
+      background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%), var(--gold), color-mix(in oklch, var(--gold) 30%, transparent) 45%, transparent 75%);
       -webkit-mask:
         linear-gradient(#000 0 0) content-box,
         linear-gradient(#000 0 0);
@@ -499,44 +475,53 @@
     }
   }
 
-  /* A linked card answers the pointer: 2px lift + stronger hairline */
+  /* A linked card answers the pointer and the press */
   .card-link {
     transition:
-      transform 220ms var(--ease-out),
-      border-color 180ms ease,
-      background-color 180ms ease;
+      transform 180ms var(--ease-out),
+      border-color 160ms ease,
+      background-color 160ms ease;
   }
   @media (hover: hover) and (pointer: fine) {
     .card-link:hover {
-      transform: translateY(-2px);
-      border-color: var(--line-strong);
+      background-color: var(--surface-2);
     }
   }
   .card-link:active {
-    transform: translateY(0) scale(0.99);
+    transform: scale(0.99);
   }
 
   /* Buttons ---------------------------------------------------------------- */
   .btn {
+    --cut: 8px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    height: 2.5rem;
-    padding-inline: 1rem;
-    border-radius: var(--radius-sm);
+    height: 2.625rem;
+    padding-inline: 1.125rem;
     border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    border-top-left-radius: var(--cut);
+    border-bottom-right-radius: var(--cut);
+    corner-top-left-shape: bevel;
+    corner-bottom-right-shape: bevel;
     font-family: var(--font-sans);
-    font-size: 13.5px;
-    font-weight: 500;
-    letter-spacing: -0.005em;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1;
     white-space: nowrap;
     transition:
-      transform 160ms var(--ease-out),
-      background-color 150ms ease,
-      border-color 150ms ease,
-      color 150ms ease,
-      opacity 150ms ease;
+      transform 140ms var(--ease-out),
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease,
+      opacity 140ms ease;
+  }
+  @supports not (corner-shape: bevel) {
+    .btn {
+      --cut: 3px;
+    }
   }
   .btn:active:not(:disabled) {
     transform: scale(0.97);
@@ -545,76 +530,76 @@
     opacity: 0.5;
   }
   .btn svg {
-    width: 1rem;
-    height: 1rem;
+    width: 1.0625rem;
+    height: 1.0625rem;
     flex-shrink: 0;
   }
 
   .btn-primary {
-    background: linear-gradient(180deg, var(--signal-strong), var(--signal));
+    background: var(--signal-fill);
     color: var(--signal-ink);
-    border-color: oklch(0.5 0.2 25.5 / 0.6);
-    box-shadow:
-      inset 0 1px 0 oklch(1 0 0 / 0.22),
-      0 1px 2px oklch(0.3 0.15 25 / 0.4),
-      0 6px 18px -8px oklch(0.645 0.215 25.5 / 0.55);
   }
   .btn-secondary {
-    background: linear-gradient(180deg, var(--panel-top), transparent), var(--surface-2);
+    background: var(--surface-2);
     color: var(--ink-1);
-    border-color: var(--line);
-    box-shadow: inset 0 1px 0 var(--panel-top);
+    border-color: var(--line-strong);
   }
   .btn-ghost {
     background: transparent;
     color: var(--ink-2);
   }
   .btn-danger {
-    background: var(--signal-soft);
+    background: transparent;
     color: var(--signal);
-    border-color: oklch(0.645 0.215 25.5 / 0.25);
+    border-color: color-mix(in oklch, var(--signal) 55%, transparent);
+  }
+  /* On the plate, the main action is a bare copper contact */
+  .btn-gold,
+  .plate .btn-primary {
+    background: var(--gold);
+    color: var(--gold-ink);
   }
   @media (hover: hover) and (pointer: fine) {
     .btn-primary:hover:not(:disabled) {
       background: var(--signal-strong);
-      box-shadow:
-        inset 0 1px 0 oklch(1 0 0 / 0.26),
-        0 1px 2px oklch(0.3 0.15 25 / 0.4),
-        0 10px 28px -8px oklch(0.645 0.215 25.5 / 0.7);
+    }
+    .btn-gold:hover:not(:disabled),
+    .plate .btn-primary:hover:not(:disabled) {
+      background: color-mix(in oklch, var(--gold) 82%, white);
     }
     .btn-secondary:hover:not(:disabled) {
       background: var(--surface-3);
-      border-color: var(--line-strong);
     }
     .btn-ghost:hover:not(:disabled) {
       background: var(--surface-2);
       color: var(--ink-1);
     }
     .btn-danger:hover:not(:disabled) {
-      background: var(--signal);
+      background: var(--signal-fill);
+      border-color: transparent;
       color: var(--signal-ink);
     }
   }
 
   .btn-sm {
-    height: 2rem;
+    --cut: 6px;
+    height: 2.125rem;
     padding-inline: 0.75rem;
-    font-size: 12.5px;
-  }
-  .btn-lg {
-    height: 3rem;
-    padding-inline: 1.5rem;
     font-size: 14px;
   }
+  .btn-lg {
+    --cut: 11px;
+    height: 3.25rem;
+    padding-inline: 1.625rem;
+    font-size: 16.5px;
+  }
   .btn-icon {
-    width: 2.5rem;
+    width: 2.625rem;
     padding-inline: 0;
   }
   .btn-icon.btn-sm {
-    width: 2rem;
+    width: 2.125rem;
   }
-
-  /* Touch screens: every target at least 44px */
   @media (pointer: coarse) {
     .btn {
       min-height: 44px;
@@ -627,18 +612,16 @@
   /* Fields ----------------------------------------------------------------- */
   .field {
     width: 100%;
-    height: 2.625rem;
+    height: 2.75rem;
     padding-inline: 0.875rem;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
+    background: var(--surface-0);
+    border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
     color: var(--ink-1);
-    font-size: 14px;
-    box-shadow: inset 0 1px 2px oklch(0.02 0.01 20 / 0.25);
+    font-size: 16px;
     transition:
-      border-color 150ms ease,
-      background-color 150ms ease,
-      box-shadow 150ms ease;
+      border-color 140ms ease,
+      box-shadow 140ms ease;
   }
   textarea.field {
     height: auto;
@@ -649,42 +632,44 @@
   select.field {
     appearance: none;
     padding-right: 2.25rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23998f86' stroke-width='2.5'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 0.75rem center;
+    background-position: right 0.875rem center;
   }
   .field::placeholder {
     color: var(--ink-3);
+    opacity: 1;
   }
-  .field:hover {
-    border-color: var(--line-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .field:hover {
+      border-color: var(--ink-3);
+    }
   }
   .field:focus,
   .field:focus-visible {
     outline: none;
-    border-color: var(--signal);
-    box-shadow: 0 0 0 3px var(--signal-soft);
+    border-color: var(--ring);
+    box-shadow: 0 0 0 1px var(--ring);
   }
   .field-label {
     display: block;
     margin-bottom: 0.375rem;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--ink-2);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-1);
   }
 
-  /* Small labels ---------------------------------------------------------- */
+  /* Small parts ------------------------------------------------------------ */
   .chip {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    height: 1.5rem;
+    height: 1.625rem;
     padding-inline: 0.5rem;
     border-radius: var(--radius-xs);
-    border: 1px solid var(--line);
-    background: var(--surface-2);
-    font-family: var(--font-mono);
-    font-size: 11px;
+    border: 1px solid var(--line-strong);
+    font-size: 13.5px;
+    line-height: 1;
     color: var(--ink-2);
     white-space: nowrap;
   }
@@ -693,16 +678,51 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 1.375rem;
-    height: 1.375rem;
-    padding-inline: 0.3rem;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding-inline: 0.375rem;
     border-radius: var(--radius-xs);
     border: 1px solid var(--line-strong);
-    border-bottom-width: 2px;
-    background: var(--surface-2);
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 12.5px;
+    line-height: 1;
     color: var(--ink-2);
+  }
+
+  /* A solder pad: a copper ring that fills when the thing is done. Used for
+     every checkbox and for the pins that stand for tasks. */
+  .pad {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 999px;
+    border: 3px solid var(--gold);
+    background: var(--surface-0);
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      transform 160ms var(--ease-out);
+  }
+  .pad[data-filled="true"] {
+    background: var(--gold);
+  }
+  .pad[data-tone="signal"] {
+    border-color: var(--late);
+  }
+  .pad[data-tone="signal"][data-filled="true"] {
+    background: var(--late);
+  }
+  .pad[data-tone="dim"] {
+    border-color: var(--ink-3);
+  }
+  .pad[data-tone="dim"][data-filled="true"] {
+    background: var(--ink-3);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    button:hover > .pad {
+      transform: scale(1.15);
+    }
   }
 
   .status-dot {
@@ -713,30 +733,34 @@
     background: var(--ink-3);
   }
 
-  /* Segmented control (tabs, filters) */
+  /* Segmented control (tabs, filters): the pressed segment sits on a contact */
   .segmented {
     display: inline-flex;
     max-width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
-    padding: 3px;
-    gap: 2px;
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
+    border-bottom: 1px solid var(--line-strong);
   }
   .segmented > button {
+    position: relative;
     flex-shrink: 0;
     white-space: nowrap;
-    height: 2rem;
-    padding-inline: 0.75rem;
-    border-radius: var(--radius-xs);
-    font-size: 12.5px;
-    font-weight: 500;
+    height: 2.625rem;
+    padding-inline: 0.875rem;
+    font-size: 15px;
+    font-weight: 600;
     color: var(--ink-3);
-    transition:
-      background-color 150ms ease,
-      color 150ms ease;
+    transition: color 140ms ease;
+  }
+  .segmented > button::after {
+    content: "";
+    position: absolute;
+    inset: auto 0.625rem 0;
+    height: 4px;
+    background: var(--gold);
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform 180ms var(--ease-out);
   }
   @media (hover: hover) and (pointer: fine) {
     .segmented > button:hover {
@@ -745,51 +769,39 @@
   }
   .segmented > button[aria-pressed="true"],
   .segmented > button[aria-selected="true"] {
-    background: var(--surface-3);
     color: var(--ink-1);
-    box-shadow:
-      inset 0 1px 0 var(--panel-top),
-      var(--elevation-1);
+  }
+  .segmented > button[aria-pressed="true"]::after,
+  .segmented > button[aria-selected="true"]::after {
+    transform: scaleY(1);
   }
   @media (pointer: coarse) {
     .segmented > button {
-      min-height: 40px;
+      min-height: 44px;
     }
   }
 
-  /* Loading placeholder */
+  /* Loading: a sheen crosses the empty footprint */
   .skeleton {
-    background: linear-gradient(
-      90deg,
-      var(--surface-2) 0%,
-      var(--surface-3) 50%,
-      var(--surface-2) 100%
-    );
+    background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
     background-size: 200% 100%;
     animation: shimmer 1.4s linear infinite;
     border-radius: var(--radius-xs);
   }
+
+  /* An unpopulated footprint: the outline of a part that isn't there yet */
+  .footprint {
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-sm);
+    border-top-left-radius: var(--cut);
+    corner-top-left-shape: bevel;
+  }
 }
 
 /* ---------------------------------------------------------------------------
- * UTILITIES (legacy names kept so older screens restyle for free)
+ * UTILITIES
  * ------------------------------------------------------------------------- */
 @layer utilities {
-  .tnum {
-    font-variant-numeric: tabular-nums slashed-zero;
-  }
-
-  .text-ink {
-    color: var(--ink-1);
-  }
-
-  .h-dvh-safe {
-    height: 100dvh;
-  }
-  .min-h-dvh-safe {
-    min-height: 100dvh;
-  }
-
   .no-scrollbar {
     scrollbar-width: none;
   }
@@ -800,83 +812,8 @@
     scrollbar-width: thin;
   }
 
-  .gradient-primary {
-    background: linear-gradient(135deg, var(--surface-0) 0%, var(--surface-2) 100%);
-  }
-  .gradient-accent {
-    background: linear-gradient(135deg, var(--dark-red) 0%, var(--signal) 100%);
-  }
-  .gradient-text {
-    background: linear-gradient(135deg, var(--ink-2) 0%, var(--ink-1) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-  .gradient-red-text {
-    background: linear-gradient(135deg, var(--signal-strong) 0%, var(--signal) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
-  /* "Glass" is now a flat panel — backdrop blur on every card was costly and
-     read as template UI. The names stay so untouched screens inherit this. */
-  .terminal-glass {
-    background: var(--surface-1);
-    border: 1px solid var(--line);
-  }
-  .terminal-glass-strong {
-    background: var(--surface-1);
-    border: 1px solid var(--line);
-    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.025);
-  }
-
-  /* Real translucency is reserved for floating chrome (bars, sheets) */
-  .material-bar {
-    background: color-mix(in oklch, var(--surface-0) 78%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    backdrop-filter: blur(18px) saturate(160%);
-  }
-  @media (prefers-reduced-transparency: reduce) {
-    .material-bar {
-      background: var(--surface-0);
-      backdrop-filter: none;
-    }
-  }
-
-  .glow-red {
-    box-shadow: var(--glow-red);
-  }
-  .glow-red-strong {
-    box-shadow: var(--glow-red-strong);
-  }
-  .text-glow-red {
-    text-shadow: 0 0 18px oklch(0.645 0.215 25.5 / 0.45);
-  }
-
-  .grid-pattern {
-    background-image:
-      linear-gradient(var(--grid-color) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
-    background-size: 32px 32px;
-  }
-
-  /* A dot grid, fading out toward the edges — used behind heroes */
-  .dot-field {
-    background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
-    background-size: 22px 22px;
-    -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 75%);
-    mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 75%);
-  }
-
   .cursor-blink {
     animation: cursor-blink 1.1s steps(1) infinite;
-  }
-
-  .smooth-scroll {
-    scroll-behavior: smooth;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
   }
 
   /* Hover-only affordances stay visible on touch screens */
@@ -896,8 +833,100 @@
 }
 
 /* ---------------------------------------------------------------------------
- * KEYFRAMES
+ * EFFECTS
  * ------------------------------------------------------------------------- */
+
+/* TraceText: each stroke is routed from its start point. pathLength is 1. */
+.trace-draw path {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.02;
+  animation: trace-draw 420ms var(--ease-out) var(--at, 0ms) forwards;
+}
+@keyframes trace-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* The board behind every screen, and the lamp that shows its copper */
+.board-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.board-lamp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 380px;
+  height: 380px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  will-change: transform;
+  -webkit-mask-image: radial-gradient(circle, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.55) 30%, rgb(0 0 0 / 0.18) 55%, transparent 70%);
+  mask-image: radial-gradient(circle, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.55) 30%, rgb(0 0 0 / 0.18) 55%, transparent 70%);
+}
+.board-lamp > canvas {
+  max-width: none;
+  will-change: transform;
+}
+
+/* Agentic build (AgentBuild.tsx): pieces stay hidden from first paint until
+   the swarms start; from then on each piece is revealed by its own clip-path */
+[data-build-pending="true"] [data-build] {
+  opacity: 0;
+}
+
+/* A pulse of current running along an SVG trace (pathLength 100) */
+.current {
+  stroke-dasharray: 14 86;
+  animation: current 2.6s linear infinite;
+}
+@keyframes current {
+  from {
+    stroke-dashoffset: 114;
+  }
+  to {
+    stroke-dashoffset: 14;
+  }
+}
+
+/* A task or pin that just changed state */
+.solder-flash {
+  animation: solder-flash 620ms var(--ease-out);
+}
+@keyframes solder-flash {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--gold) 85%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
+/* Dialog contents follow the panel in: header, body, footer, 40ms apart */
+.dialog-stagger > :not(:first-child:empty) {
+  animation: rise-in 300ms var(--ease-out) both;
+}
+.dialog-stagger > :nth-child(1) {
+  animation-delay: 50ms;
+}
+.dialog-stagger > :nth-child(2) {
+  animation-delay: 90ms;
+}
+.dialog-stagger > :nth-child(3) {
+  animation-delay: 130ms;
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 @keyframes cursor-blink {
   0%,
   50% {
@@ -908,97 +937,10 @@
     opacity: 0;
   }
 }
-
 @keyframes shimmer {
   to {
     background-position: -200% 0;
   }
-}
-
-@keyframes scan {
-  0% {
-    transform: translateY(-100%);
-  }
-  100% {
-    transform: translateY(100%);
-  }
-}
-
-/* Pulse travelling along a line (agent timeline, diagrams) */
-@keyframes travel {
-  0% {
-    transform: translateY(-100%);
-    opacity: 0;
-  }
-  20%,
-  80% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(300%);
-    opacity: 0;
-  }
-}
-
-@keyframes slide-x {
-  0% {
-    transform: translateX(-100%);
-    opacity: 0;
-  }
-  15%,
-  85% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(500%);
-    opacity: 0;
-  }
-}
-
-@keyframes ping-soft {
-  0% {
-    transform: scale(1);
-    opacity: 0.6;
-  }
-  80%,
-  100% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-}
-
-.ping-soft {
-  animation: ping-soft 2.4s var(--ease-out) infinite;
-}
-
-.scan-effect::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 120px;
-  background: linear-gradient(to bottom, transparent, oklch(1 0 0 / 0.025), transparent);
-  animation: scan 6s linear infinite;
-  pointer-events: none;
-}
-
-@keyframes glitch {
-  0%,
-  100% {
-    transform: translate(0);
-  }
-  25% {
-    transform: translate(-1px, 1px);
-  }
-  50% {
-    transform: translate(1px, -1px);
-  }
-  75% {
-    transform: translate(-1px, -1px);
-  }
-}
-
-.glitch-text {
-  animation: glitch 0.24s steps(2) 1;
 }
 
 /* Reduced motion is a designed still state, not a broken page */
@@ -1007,149 +949,314 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
   .card-link,
-  .btn {
+  .btn,
+  .pad {
     transition-property: background-color, border-color, color, opacity;
   }
-  .scan-effect::before {
-    display: none;
+  .current {
+    stroke-dasharray: none;
   }
 }
 
-@keyframes dash {
-  to {
-    stroke-dashoffset: -126;
+/* Project chip (ProjectChip.tsx): a black package on any mask, copper leads */
+.project-chip {
+  --lead: 13px; /* how far a pin sticks out */
+  --chip-ink: oklch(0.955 0.008 85);
+  --chip-ink-2: oklch(0.82 0.01 70);
+  --pin-idle: color-mix(in oklch, var(--gold-deep) 62%, transparent);
+  color: var(--chip-ink);
+}
+.project-chip-lg {
+  --lead: 18px;
+}
+.chip-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  min-height: 148px;
+  padding: 16px 18px 14px 20px;
+  background: linear-gradient(155deg, oklch(0.21 0.008 40), oklch(0.13 0.006 35) 46%, oklch(0.115 0.006 35));
+  border: 1px solid oklch(0.95 0.01 60 / 0.16);
+  border-radius: 3px;
+  border-top-left-radius: var(--cut);
+  corner-top-left-shape: bevel;
+}
+.project-chip-lg .chip-side-h .chip-pin {
+  width: 19px;
+}
+.project-chip-lg .chip-side-v .chip-pin {
+  height: 19px;
+}
+.project-chip-lg .chip-body {
+  min-height: 232px;
+  padding: 26px 28px 22px 30px;
+  gap: 8px;
+}
+.chip-side {
+  display: flex;
+  justify-content: space-evenly;
+}
+.chip-side-h {
+  padding-inline: calc(var(--lead) + 14px) calc(var(--lead) + 6px);
+}
+.chip-side-v {
+  flex-direction: column;
+  padding-block: 16px 8px;
+}
+/* The target is wider than the pin, so it is easy to point at */
+.chip-side-h .chip-pin {
+  width: 16px;
+  height: var(--lead);
+  padding-inline: 4px;
+}
+.chip-side-v .chip-pin {
+  width: var(--lead);
+  height: 15px;
+  padding-block: 4px;
+}
+/* Power-on: current runs once around the chip from pin 1 */
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .chip-pin > span {
+    animation: pin-power 420ms ease-out calc(var(--n) * 520ms);
+  }
+}
+@keyframes pin-power {
+  30% {
+    filter: brightness(1.7);
+    transform: scale(1.25);
   }
 }
 
-@keyframes dash-cover {
-  to {
-    stroke-dashoffset: -414;
+/* Memory die (MemoryDie.tsx): each cell is ruled like an array of bits */
+.die-cell {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5px, color-mix(in oklch, var(--plate-ink) 5%, transparent) 5px 6px),
+    repeating-linear-gradient(0deg, transparent 0 5px, color-mix(in oklch, var(--plate-ink) 5%, transparent) 5px 6px),
+    var(--plate-2);
+  transition: background-color 160ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  button.die-cell:hover {
+    background-color: color-mix(in oklch, var(--plate-2) 84%, var(--gold));
   }
 }
 
-/* Scanline sweeping down the desktop rail (rail height = viewport - 2rem) */
-.rail-scan {
-  animation: rail-scan 8s linear infinite;
+/* Board card (BoardCard.tsx): leans with the pointer, gold catches the light */
+.board-card {
+  container-type: inline-size;
+  perspective: 1100px;
 }
-@keyframes rail-scan {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(calc(100dvh - 2rem));
-  }
+.board-card-body {
+  position: relative;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 260ms var(--ease-out);
+  box-shadow: var(--elevation-2);
+}
+.foil {
+  background: linear-gradient(
+      105deg,
+      var(--gold-deep) 0%,
+      var(--gold) 34%,
+      oklch(0.97 0.05 95) 48%,
+      var(--gold) 60%,
+      var(--gold-deep) 100%
+    )
+    var(--shine, 30%) 0 / 340% 100%;
+  transition: background-position 260ms var(--ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
-  .rail-scan {
-    animation: none;
-    opacity: 0;
+  .board-card-body,
+  .foil {
+    transition: none;
   }
 }
 
-/* Dialog contents follow the panel in: header, body, footer, 40ms apart */
-.dialog-stagger > :not(:first-child:empty) {
-  animation: rise-in 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
+/* DIP switch (SystemConfig.tsx): a white slider in a recessed slot */
+.dip {
+  position: relative;
+  flex-shrink: 0;
+  width: 58px;
+  height: 30px;
+  border-radius: 2px;
+  background: oklch(0.13 0.01 30);
+  box-shadow: inset 0 1px 3px oklch(0 0 0 / 0.6);
 }
-.dialog-stagger > :nth-child(1) { animation-delay: 70ms; }
-.dialog-stagger > :nth-child(2) { animation-delay: 110ms; }
-.dialog-stagger > :nth-child(3) { animation-delay: 150ms; }
-.dialog-stagger > :nth-child(4) { animation-delay: 190ms; }
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+.dip::after {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: 23px;
+  border-radius: 1px;
+  background: oklch(0.62 0.01 60);
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 140ms ease;
+}
+.dip[data-on="true"]::after {
+  transform: translateX(27px);
+  background: var(--gold);
 }
 
-/* Workspace ground: eased (many-stop) red key light top right, a softer
-   fill bottom left, and a dot grid that fades out toward the edges. */
-.ambient {
-  position: fixed;
+/* Layer stack (LayerStack.tsx) ------------------------------------------- */
+.layer-stack {
+  --gap: 2.3cqw;
+  --zoom: 1.24;
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.layer-stack[data-open="true"] {
+  --zoom: 1;
+  --gap: 23cqw;
+}
+.layer-stack-scene {
+  position: absolute;
+  inset: 21%;
+  transform-style: preserve-3d;
+  transform: translateY(calc(var(--gap) * 1.1)) rotateX(57deg) rotateZ(calc(45deg + var(--turn, 0deg))) scale3d(var(--zoom), var(--zoom), var(--zoom));
+  transition: transform 760ms var(--ease-out);
+}
+.layer {
+  position: absolute;
   inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(1100px 620px at 78% -12%, oklch(0.645 0.215 25.5 / 0.085), oklch(0.645 0.215 25.5 / 0.04) 35%, oklch(0.645 0.215 25.5 / 0.012) 60%, transparent 78%),
-    radial-gradient(900px 520px at -6% 108%, oklch(0.645 0.215 25.5 / 0.045), oklch(0.645 0.215 25.5 / 0.015) 45%, transparent 75%);
+  transform-style: preserve-3d;
+  transform: translateZ(calc(var(--i) * var(--gap)));
+  /* The top layer leaves first */
+  transition: transform 760ms var(--ease-out) calc((3 - var(--i)) * 45ms);
 }
-.ambient::after {
+/* The edge of the board, a few pixels below its face */
+.layer::before {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(oklch(0.96 0.01 20 / 0.07) 1px, transparent 1.2px);
-  background-size: 24px 24px;
-  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 60% 0%, #000 10%, transparent 70%);
-  mask-image: radial-gradient(ellipse 80% 60% at 60% 0%, #000 10%, transparent 70%);
+  transform: translateZ(-1.7cqw);
+  background: var(--gold-deep);
+  transition: opacity 260ms ease;
+  border-radius: 6px;
+  box-shadow: 0 0 40px oklch(0 0 0 / 0.45);
 }
-[data-theme="light"] .ambient::after {
-  background-image: radial-gradient(oklch(0.25 0.01 20 / 0.09) 1px, transparent 1.2px);
+.layer-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  transition:
+    filter 260ms ease,
+    opacity 260ms ease;
 }
-
-/* Agent swarm build: elements wait for their agents, then fade in */
-[data-swarm] {
-  transition: opacity 360ms cubic-bezier(0.23, 1, 0.32, 1);
+.layer[data-over="true"] .layer-face {
+  opacity: 0.1;
 }
-/* Hidden at once while the swarm builds; the fade back uses the rule above */
-[data-building="true"] [data-swarm] {
-  opacity: 0;
-  transition: none;
+.layer[data-over="true"]::before {
+  opacity: 0.12;
+  box-shadow: none;
 }
-
-/* Project cover: an etched board per project (ProjectCover.tsx) */
-.cover {
-  background:
-    radial-gradient(120% 90% at 0% 0%, oklch(0.645 0.215 25.5 / 0.07), transparent 60%),
-    repeating-linear-gradient(135deg, oklch(1 0 0 / 0.028) 0 1px, transparent 1px 9px),
-    oklch(0.115 0.004 20);
+.layer[data-layer="map"] .layer-face,
+.layer[data-layer="files"] .layer-face {
+  background: var(--plate);
+  border-color: var(--plate-line);
 }
-[data-theme="light"] .cover {
-  background:
-    radial-gradient(120% 90% at 0% 0%, oklch(0.565 0.215 26 / 0.06), transparent 60%),
-    repeating-linear-gradient(135deg, oklch(0.2 0.01 20 / 0.04) 0 1px, transparent 1px 9px),
-    oklch(0.955 0.004 20);
+.layer[data-layer="work"] .layer-face {
+  background: var(--surface-1);
 }
-.cover-copper {
-  stroke: oklch(0.96 0.01 20 / 0.14);
+.layer[data-dim="true"] .layer-face {
+  filter: brightness(0.42) saturate(0.6);
 }
-.cover-copper-fill {
-  fill: oklch(0.96 0.01 20 / 0.18);
+[data-theme="light"] .layer[data-dim="true"] .layer-face {
+  filter: brightness(0.82) saturate(0.35);
 }
-.cover-chip {
-  fill: oklch(0.08 0.004 20);
-  stroke: oklch(0.96 0.01 20 / 0.2);
-  stroke-width: 1;
+.layer-post {
+  position: absolute;
+  width: 4px;
+  height: calc(var(--gap) * 3);
+  margin-left: -2px;
+  background: var(--gold);
+  transform-origin: top;
+  transform: rotateX(90deg);
+  /* Closed, the posts would cut the stacked layers where they cross them */
+  visibility: hidden;
+  transition:
+    height 760ms var(--ease-out),
+    visibility 0s 400ms;
 }
-.cover-label {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  fill: oklch(0.96 0.01 20 / 0.55);
+.layer-stack[data-open="true"] .layer-post {
+  visibility: visible;
+  transition-delay: 0s;
 }
-[data-theme="light"] .cover-copper { stroke: oklch(0.25 0.01 20 / 0.18); }
-[data-theme="light"] .cover-copper-fill { fill: oklch(0.25 0.01 20 / 0.22); }
-[data-theme="light"] .cover-chip { fill: oklch(0.22 0.005 20); }
-.cover-led {
-  fill: oklch(0.4 0.02 20);
-  transition: fill 200ms ease;
+.onboarding-step {
+  animation: step-in 420ms var(--ease-out);
 }
-.cover-signal {
-  stroke: var(--signal);
-  stroke-dasharray: var(--len);
-  stroke-dashoffset: var(--len);
-  filter: drop-shadow(0 0 3px oklch(0.645 0.215 25.5 / 0.8));
-  transition: stroke-dashoffset 220ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-@media (hover: hover) and (pointer: fine) {
-  .group:hover .cover-signal {
-    stroke-dashoffset: 0;
-    transition-duration: 700ms;
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
   }
-  .group:hover .cover-led {
-    fill: var(--signal);
-    transition-delay: 600ms;
+}
+
+/* The main button follows the pointer, then springs home (Magnetic.tsx) */
+.magnetic > * {
+  transition-property: translate, background-color, transform, box-shadow;
+  transition-duration: 320ms, 160ms, 140ms, 160ms;
+  transition-timing-function: var(--ease-out);
+}
+
+/* Splash (SplashScreen.tsx): current runs out of the chip */
+.boot-traces path {
+  stroke: var(--signal);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: boot-run 1500ms cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+.boot-traces .boot-pins {
+  stroke: var(--gold);
+  stroke-width: 11;
+  stroke-dasharray: none;
+  animation: none;
+}
+@keyframes boot-run {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Open circuit (OpenCircuit.tsx): the main button wires the gap shut */
+.jumper {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 340ms var(--ease-out),
+    opacity 60ms;
+}
+.open-circuit:has(.bridge:hover, .bridge:focus-visible) .jumper {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer,
+  .layer-stack-scene,
+  .layer-post,
+  .jumper,
+  .magnetic > * {
+    transition: none;
+  }
+  .onboarding-step,
+  .boot-traces path {
+    animation: none;
   }
 }

@@ -14,8 +14,55 @@
 10. [Key Features](#key-features)
 11. [Development Setup](#development-setup)
 
-> **Read first:** the [December 2026 polish pass](#december-2026-polish-pass) section below
-> supersedes older notes in this file about routing, styling and the 3D scene.
+> **Read first:** the [circuit board redesign](#the-interface-is-the-circuit-board) and the
+> [December 2026 polish pass](#december-2026-polish-pass) sections below supersede older notes in this file about routing, styling and the 3D scene.
+
+---
+
+## The interface is the circuit board
+
+The visual language since 23 December 2026. Where it differs from the polish pass below, this wins.
+
+**The idea.** The app is one board. The 3D motherboard is the map, the navigation rail is the edge
+connector that plugs into it, projects are chips, tasks are solder pads, storage is a memory die and
+the profile is a bare board. Nothing on screen is decoration that pretends to be data.
+
+**Rules for new screens**
+
+1. One red `.plate` per screen, on the thing that matters now. Never two.
+2. Gold (`--gold`) means a contact: nav fingers, pins, pads, checkboxes, the tab you're on.
+3. The header's `path` is one true sentence ("8 open, 2 late, 2 done"), not a row of stat tiles.
+4. A trace only joins two things that are really linked.
+5. Corners are cut at pin 1 (`.cut`, size in `--cut`), not rounded.
+6. An empty list shows the footprint of the missing part (`EmptyState`).
+7. Dialogs and menus use `.material`, which is always solid, and need `relative` to sit above `.scrim`.
+
+**Masks.** A theme is the board's solder mask: `dark` (black, default), `red`, `light` (white). All
+tokens are in `app/globals.css` under `[data-theme]`. `.plate` swaps the ink and surface tokens for
+everything inside it, which works because the Tailwind colours are declared with `@theme inline`.
+The 3D scene reads the same choice from `MASK_LOOK` in `MotherboardScene.tsx`.
+
+**Type.** Titles use NexusHub Trace, a typeface drawn for this project from 0, 45 and 90 degree
+strokes, the only angles a trace may turn. Glyphs live in `lib/type/trace-glyphs.json`; run
+`python3 scripts/build-trace-font.py` after changing one. `TraceText` draws the same strokes live.
+Reading text is Atkinson Hyperlegible Next, code is Atkinson Hyperlegible Mono (`app/fonts.ts`).
+
+**Board parts**
+
+| Part | File | Shows |
+| --- | --- | --- |
+| Routed background | `lib/board/route.ts`, `components/board/BoardField.tsx` | The same board on every page; copper lights up near the pointer |
+| Project chip | `components/ui/ProjectChip.tsx` | One pin per task: gold open, red late, dim done |
+| Memory die | `components/board/MemoryDie.tsx` | Files as areas in proportion to their size |
+| Board card | `components/ui/BoardCard.tsx` | Profile, with each skill wired to an edge contact |
+| Layer stack | `components/onboarding/LayerStack.tsx` | The tour: the board comes apart into its four layers |
+| Agent build | `components/effects/AgentBuild.tsx` | Swarms assembling a screen on its first visit |
+
+(paths are under `app/`, except `lib/`)
+
+**Screens that became real.** `/analytics` plots tasks finished per week from task data. `/calendar`
+is a month you can drag tasks around in. `/config` sets the mask and three switches kept in
+`theme-store` (`lamp`, `build`, `drift`).
 
 ---
 
@@ -48,10 +95,19 @@ to 248px over the page on hover or keyboard focus, with the original nav order (
 Co-Pilot, Projects, Tasks, Automation, Profile, Design System). Phones get a top bar and a bottom
 tab bar with a "More" sheet. Safe-area insets, 44px touch targets and `dvh` units throughout.
 
-**Agent swarm build.** `app/components/effects/AgentSwarm.tsx`: on the first dashboard visit of a
-session, ~1,200 agents pour out of the logo and spring onto the outlines of every element marked
-`data-swarm`, then the real page fades in under them. It runs once per session, is skipped under
-reduced motion, and any key, tap or resize finishes it at once.
+**Agentic build.** `app/components/effects/AgentBuild.tsx`: on the first visit to each screen in a
+session, every element marked `data-build` appears as a dashed blueprint, then two to four swarms
+of agents fly in from different edges, land on a piece's outline and sweep a glowing build front
+across it while the real element is revealed behind the front (clip-path). Pieces are dealt to the
+swarms so they work in parallel. The shell mounts it once (`useAgentBuild(pathname)`);
+`playAgentBuild(root)` replays it anywhere. Skipped under reduced motion; any key, click, wheel or
+resize finishes it at once, and it always ends by 3.6s. `StatTile` and `PageHeader` carry
+`data-build`, so new screens get it for free.
+
+**Moving around.** G then a key jumps to a screen (D dashboard, P projects, T tasks, F files,
+A agents, C co-pilot, U profile, S design; `hooks/useGoKeys.ts`). The shortcuts show in the
+expanded rail and the ⌘K bar, which never dead-ends: "go" or part of a screen name lists jumps.
+Dashboard stat tiles link to their screens.
 
 **Agents (agentic workflow).** `lib/agent/workflows.ts` defines deterministic agents (Triage my
 board, Plan my week, Audit my projects, Storage report). Each runs read steps against `lib/api`,

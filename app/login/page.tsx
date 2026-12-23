@@ -1,16 +1,17 @@
 "use client";
 
 /**
- * SIGN IN — Supabase email + password. Errors sit under the field they belong
+ * SIGN IN: Supabase email + password. Errors sit under the field they belong
  * to; the session lands in cookies and middleware lets /dashboard through.
  */
 
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import LayerStack from "../components/onboarding/LayerStack";
 import AuthLayout from "../components/layout/AuthLayout";
 
 type Errors = Partial<Record<"email" | "password" | "form", string>>;
@@ -64,23 +65,12 @@ export default function LoginPage() {
 
   return (
     <AuthLayout
-      eyebrow="Sign in"
-      title={
-        <>
-          Back to your <span className="text-signal">workspace</span>.
-        </>
-      }
-      lede="Your board, projects and agent runs are where you left them."
-      points={[
-        "Agents that triage, plan and audit on your own data",
-        "A 3D system map of every module",
-        "⌘K to add a task from anywhere",
-      ]}
+      title="Welcome back"
+      picture={<LayerStack open={false} className="mx-auto max-w-[560px]" />}
     >
-      <h2 className="text-xl font-semibold text-ink">Sign in</h2>
-      <p className="mt-1 text-sm text-ink-2">
+      <p className="text-ink-2">
         New here?{" "}
-        <Link href="/signup" className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-signal">
+        <Link href="/signup" className="font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-gold">
           Create an account
         </Link>
       </p>
@@ -104,7 +94,7 @@ export default function LoginPage() {
             className="field"
           />
           {errors.email && (
-            <p id="email-err" className="mt-1.5 text-xs text-signal">
+            <p id="email-err" className="mt-1.5 text-[15px] text-signal">
               {errors.email}
             </p>
           )}
@@ -115,7 +105,7 @@ export default function LoginPage() {
             <label htmlFor="password" className="field-label">
               Password
             </label>
-            <button type="button" onClick={handleReset} className="mb-1.5 text-xs text-ink-3 hover:text-ink">
+            <button type="button" onClick={handleReset} className="-mt-1 mb-0.5 min-h-9 text-[15px] text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink">
               Forgot it?
             </button>
           </div>
@@ -142,18 +132,17 @@ export default function LoginPage() {
             </button>
           </div>
           {errors.password && (
-            <p id="password-err" className="mt-1.5 text-xs text-signal">
+            <p id="password-err" className="mt-1.5 text-[15px] text-signal">
               {errors.password}
             </p>
           )}
         </div>
 
-        {errors.form && <p className="rounded-[var(--radius-sm)] border border-signal/30 bg-signal-soft p-3 text-sm text-ink">{errors.form}</p>}
+        {errors.form && <p className="rounded-[var(--radius-sm)] border border-signal/30 bg-signal-soft p-3 text-ink">{errors.form}</p>}
 
-        <button type="submit" disabled={loading} className="btn btn-primary btn-lg group w-full">
+        <button type="submit" disabled={loading} className="btn btn-primary btn-lg w-full">
           {loading ? <Loader2 className="animate-spin" /> : null}
           {loading ? "Signing in…" : "Sign in"}
-          {!loading && <ArrowRight className="transition-transform group-hover:translate-x-0.5" />}
         </button>
       </form>
     </AuthLayout>

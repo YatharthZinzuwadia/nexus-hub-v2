@@ -1,361 +1,204 @@
-import { motion } from "motion/react";
-import {
-  ArrowLeft,
-  TrendingUp,
-  Users,
-  Eye,
-  Clock,
-  BarChart3,
-  Activity,
-  Download,
-} from "lucide-react";
-import { useState } from "react";
+"use client";
 
-interface AnalyticsProps {
-  onNavigate: (screen: string) => void;
+/**
+ * ANALYTICS: how the work is going, from your own tasks. The red plate holds
+ * a logic-analyser trace of what got finished each week; below it every task
+ * is one pad, sorted by project and stage, so a clogged stage is a crowd.
+ */
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { AnalyticsIcon } from "../ui/icons";
+import { EmptyState, PageHeader } from "../ui/kit";
+import { isOverdue, useWorkspace } from "@/lib/board/useWorkspace";
+import { useClock } from "@/hooks/useMediaQuery";
+import type { Task, TaskStatus } from "@/lib/types/database";
+
+const WEEKS = 8;
+const WEEK_MS = 7 * 86_400_000;
+const STAGES: { id: TaskStatus; label: string }[] = [
+  { id: "todo", label: "To do" },
+  { id: "in-progress", label: "In progress" },
+  { id: "review", label: "Review" },
+  { id: "done", label: "Done" },
+];
+
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** Monday 00:00 of the week a moment falls in. */
+function weekStart(at: number) {
+  const d = new Date(at);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getTime();
 }
 
-const Analytics = ({ onNavigate }: AnalyticsProps) => {
-  const [timeRange, setTimeRange] = useState("7d");
+export default function Analytics() {
+  const { tasks, projects, open, overdue, loading } = useWorkspace();
+  const now = useClock();
 
-  const metrics = [
-    {
-      label: "TOTAL_USERS",
-      value: "12,543",
-      change: "+12.5%",
-      trend: "up",
-      icon: Users,
-    },
-    {
-      label: "PAGE_VIEWS",
-      value: "45,231",
-      change: "+8.2%",
-      trend: "up",
-      icon: Eye,
-    },
-    {
-      label: "AVG_DURATION",
-      value: "4m 32s",
-      change: "-2.1%",
-      trend: "down",
-      icon: Clock,
-    },
-    {
-      label: "BOUNCE_RATE",
-      value: "32.4%",
-      change: "-5.3%",
-      trend: "up",
-      icon: Activity,
-    },
-  ];
+  const weeks = useMemo(() => {
+    if (!now) return [];
+    const current = weekStart(now);
+    return Array.from({ length: WEEKS }, (_, i) => {
+      // Rounded back to a Monday, so a clock change can't shift a week
+      const from = weekStart(current - (WEEKS - 1 - i) * WEEK_MS + WEEK_MS / 14);
+      const done = tasks.filter((t) => t.completed_at && weekStart(new Date(t.completed_at).getTime()) === from);
+      return { from, done };
+    });
+  }, [tasks, now]);
 
-  const topPages = [
-    { page: "/dashboard", views: 15234, percentage: 33.7 },
-    { page: "/projects", views: 12456, percentage: 27.5 },
-    { page: "/copilot", views: 8932, percentage: 19.7 },
-    { page: "/files", views: 5621, percentage: 12.4 },
-    { page: "/tasks", views: 2988, percentage: 6.6 },
-  ];
+  const finished = weeks.reduce((n, w) => n + w.done.length, 0);
+  const summary = loading
+    ? "Reading your tasks…"
+    : tasks.length === 0
+      ? "How much gets finished, week by week."
+      : `${count(finished, "task")} finished in the last ${WEEKS} weeks. ${open.length} still open${overdue.length ? `, ${overdue.length} of them late` : ""}.`;
+
+  const rows = useMemo(() => {
+    const byProject = projects.map((p) => ({ id: p.id, title: p.title, tasks: tasks.filter((t) => t.project_id === p.id) }));
+    const loose = tasks.filter((t) => !projects.some((p) => p.id === t.project_id));
+    return [...byProject, { id: "none", title: "No project", tasks: loose }].filter((r) => r.tasks.length);
+  }, [projects, tasks]);
 
   return (
-    <div className="relative w-full min-h-screen bg-background overflow-hidden">
-      {/* Grid pattern background */}
-      <div className="absolute inset-0 grid-pattern opacity-20" />
-
-      {/* Header */}
-      <motion.div
-        className="relative z-10 border-b border-border/30 bg-background/80 backdrop-blur-xl"
-        initial={{ y: -100 }}
-        animate={{ y: 0 }}
-        transition={{ type: "spring", duration: 0.8 }}
-      >
-        <div className="max-w-[1600px] mx-auto px-4 md:px-8 py-4">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="flex items-center space-x-4">
-              <motion.button
-                onClick={() => onNavigate("dashboard")}
-                className="p-2 hover:bg-secondary rounded-sm transition-colors"
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-              >
-                <ArrowLeft
-                  className="w-5 h-5 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-              </motion.button>
-              <div>
-                <h1
-                  className="text-xl text-foreground"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  ANALYTICS
-                </h1>
-                <p
-                  className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  DATA_INSIGHTS_v0.2.0
-                </p>
-              </div>
+    <div className="page">
+      <PageHeader title="ANALYTICS" path={summary} />
+      {loading ? (
+        <div className="skeleton h-[340px]" role="status" aria-label="Loading" />
+      ) : tasks.length === 0 ? (
+        <EmptyState
+          icon={AnalyticsIcon}
+          title="Nothing to measure yet"
+          body="Finish a few tasks and the weeks draw themselves here."
+          action={
+            <Link href="/tasks" className="btn btn-primary">
+              Go to tasks
+            </Link>
+          }
+        />
+      ) : (
+        <>
+          {weeks.length > 0 && <Weeks weeks={weeks} />}
+          <section aria-labelledby="where" data-build className="panel mt-8 p-5 sm:p-7">
+            <h2 id="where" className="font-trace text-[23px] leading-tight text-ink">
+              Where the work sits
+            </h2>
+            <p className="mt-1.5 text-ink-2">One pad for each task. Bright ones are late.</p>
+            <div className="mt-6">
+              <table className="w-full table-fixed border-collapse">
+                <thead>
+                  <tr className="text-left align-bottom text-[14px] leading-tight text-ink-2 sm:text-[15px]">
+                    <th className="w-[29%] pb-3 sm:w-[26%] font-medium">Project</th>
+                    {STAGES.map((s) => (
+                      <th key={s.id} className="pb-3 pr-1 font-medium">
+                        {s.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.id} className="border-t border-line">
+                      <th scope="row" className="truncate py-4 pr-4 text-left font-semibold text-ink">
+                        {row.title}
+                      </th>
+                      {STAGES.map((s) => (
+                        <Pads key={s.id} tasks={row.tasks.filter((t) => t.status === s.id)} />
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-1 bg-secondary border border-border/30 rounded-sm p-1">
-                {["7d", "30d", "90d", "1y"].map((range) => (
-                  <button
-                    key={range}
-                    onClick={() => setTimeRange(range)}
-                    className={`px-3 py-1.5 rounded-sm transition-colors text-xs ${
-                      timeRange === range
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {range.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-
-              <motion.button
-                className="flex items-center space-x-2 px-4 py-2 bg-secondary border border-border/30 rounded-sm hover:border-primary/50 transition-colors"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                <Download className="w-4 h-4 text-muted-foreground" />
-                <span
-                  className="text-sm text-muted-foreground hidden md:inline"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  EXPORT
-                </span>
-              </motion.button>
-            </div>
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Main content */}
-      <div className="relative z-10 max-w-[1600px] mx-auto px-4 md:px-8 py-8">
-        {/* Key metrics */}
-        <motion.div
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          {metrics.map((metric, index) => {
-            const Icon = metric.icon;
-            return (
-              <motion.div
-                key={metric.label}
-                className="terminal-glass-strong p-6 rounded-sm border border-border/20 hover:border-primary/50 transition-all"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 + index * 0.1 }}
-                whileHover={{ y: -5 }}
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <Icon className="w-6 h-6 text-primary" strokeWidth={1.5} />
-                  <span
-                    className={`text-xs px-2 py-1 rounded-sm ${
-                      metric.trend === "up"
-                        ? "text-green-400 bg-green-400/10 border border-green-400/30"
-                        : "text-red-400 bg-red-400/10 border border-red-400/30"
-                    }`}
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {metric.change}
-                  </span>
-                </div>
-                <div
-                  className="text-xs text-muted-foreground mb-2"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  {metric.label}
-                </div>
-                <div
-                  className="text-3xl text-foreground"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  {metric.value}
-                </div>
-              </motion.div>
-            );
-          })}
-        </motion.div>
-
-        {/* Charts section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          {/* Traffic chart placeholder */}
-          <motion.div
-            className="terminal-glass-strong p-6 rounded-sm border border-border/20"
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5 }}
-          >
-            <div className="flex items-center justify-between mb-6">
-              <h3
-                className="text-sm text-foreground"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                TRAFFIC_OVERVIEW
-              </h3>
-              <TrendingUp className="w-5 h-5 text-primary" />
-            </div>
-            <div className="h-64 flex items-end justify-between space-x-2">
-              {[65, 45, 78, 52, 88, 72, 95].map((height, i) => (
-                <motion.div
-                  key={i}
-                  className="flex-1 bg-gradient-to-t from-primary to-destructive rounded-sm"
-                  initial={{ height: 0 }}
-                  animate={{ height: `${height}%` }}
-                  transition={{ duration: 0.5, delay: 0.6 + i * 0.1 }}
-                />
-              ))}
-            </div>
-            <div className="flex justify-between mt-4">
-              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-                <span
-                  key={day}
-                  className="text-xs text-muted-foreground"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  {day}
-                </span>
-              ))}
-            </div>
-          </motion.div>
-
-          {/* Top pages */}
-          <motion.div
-            className="terminal-glass-strong p-6 rounded-sm border border-border/20"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5 }}
-          >
-            <div className="flex items-center justify-between mb-6">
-              <h3
-                className="text-sm text-foreground"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                TOP_PAGES
-              </h3>
-              <BarChart3 className="w-5 h-5 text-primary" />
-            </div>
-            <div className="space-y-4">
-              {topPages.map((page, index) => (
-                <motion.div
-                  key={page.page}
-                  className="space-y-2"
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.6 + index * 0.1 }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className="text-sm text-foreground"
-                      style={{ fontFamily: "var(--font-mono)" }}
-                    >
-                      {page.page}
-                    </span>
-                    <span
-                      className="text-xs text-muted-foreground"
-                      style={{ fontFamily: "var(--font-mono)" }}
-                    >
-                      {page.views.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="w-full h-2 bg-secondary rounded-sm overflow-hidden">
-                    <motion.div
-                      className="h-full bg-gradient-to-r from-primary to-destructive"
-                      initial={{ width: 0 }}
-                      animate={{ width: `${page.percentage}%` }}
-                      transition={{ duration: 0.5, delay: 0.7 + index * 0.1 }}
-                    />
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Real-time activity */}
-        <motion.div
-          className="terminal-glass-strong p-6 rounded-sm border border-border/20"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.8 }}
-        >
-          <div className="flex items-center justify-between mb-6">
-            <h3
-              className="text-sm text-foreground"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              REAL_TIME_ACTIVITY
-            </h3>
-            <div className="flex items-center space-x-2">
-              <motion.div
-                className="w-2 h-2 rounded-full bg-green-500"
-                animate={{ scale: [1, 1.3, 1], opacity: [1, 0.5, 1] }}
-                transition={{ duration: 2, repeat: Infinity }}
-              />
-              <span
-                className="text-xs text-muted-foreground"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                LIVE
-              </span>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="text-center">
-              <div
-                className="text-4xl text-foreground mb-2"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                247
-              </div>
-              <div
-                className="text-xs text-muted-foreground"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                ACTIVE_USERS
-              </div>
-            </div>
-            <div className="text-center">
-              <div
-                className="text-4xl text-foreground mb-2"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                1,432
-              </div>
-              <div
-                className="text-xs text-muted-foreground"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                SESSIONS_TODAY
-              </div>
-            </div>
-            <div className="text-center">
-              <div
-                className="text-4xl text-foreground mb-2"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                98.7%
-              </div>
-              <div
-                className="text-xs text-muted-foreground"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                UPTIME
-              </div>
-            </div>
-          </div>
-        </motion.div>
-      </div>
+          </section>
+        </>
+      )}
     </div>
   );
-};
+}
 
-export default Analytics;
+/** One cell: a pad per task, with the number in words for screen readers. */
+function Pads({ tasks }: { tasks: Task[] }) {
+  const late = tasks.filter(isOverdue).length;
+  return (
+    <td className="py-4 pr-3 align-middle">
+      <span className="sr-only">{late ? `${tasks.length}, ${late} late` : tasks.length}</span>
+      <span className="flex flex-wrap gap-1.5" aria-hidden>
+        {tasks.map((t) => (
+          <span key={t.id} title={t.title} className="pad" data-filled={t.status === "done" || isOverdue(t)} data-tone={isOverdue(t) ? "signal" : t.status === "done" ? "dim" : undefined} />
+        ))}
+      </span>
+    </td>
+  );
+}
+
+interface Week {
+  from: number;
+  done: Task[];
+}
+
+/** The trace: one level per week, stepping up and down like a digital signal. */
+function Weeks({ weeks }: { weeks: Week[] }) {
+  const [picked, setPicked] = useState(weeks.length - 1);
+  const top = Math.max(3, ...weeks.map((w) => w.done.length));
+  const y = (n: number) => 100 - (n / top) * 100;
+  const path = weeks.map((w, i) => `${i ? "V" : "M0 "}${y(w.done.length)}H${i + 1}`).join("");
+  const week = weeks[Math.min(picked, weeks.length - 1)];
+  const day = (at: number) => new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const name = (i: number) => (i === weeks.length - 1 ? "This week" : i === weeks.length - 2 ? "Last week" : `Week of ${day(weeks[i].from)}`);
+
+  return (
+    <section aria-labelledby="weeks" data-build className="plate px-5 pb-6 pt-6 sm:px-8 sm:pt-7">
+      <h2 id="weeks" className="font-trace text-[23px] leading-tight">
+        Finished each week
+      </h2>
+      <div className="relative mt-7 h-[190px] sm:h-[230px]">
+        {/* Only the ground line and the ceiling: every level is labelled on its week */}
+        <svg viewBox={`0 0 ${WEEKS} 100`} preserveAspectRatio="none" className="absolute inset-x-0 bottom-9 top-6 h-[calc(100%-60px)] w-full overflow-visible" fill="none" aria-hidden>
+          <path d={`M0 100H${WEEKS}`} stroke="var(--plate-line)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          <path d={`${path}V100H0Z`} fill="var(--plate-2)" />
+          <path d={path} stroke="var(--plate-ink)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <div className="absolute inset-0 flex">
+          {weeks.map((w, i) => (
+            <button
+              key={w.from}
+              type="button"
+              onClick={() => setPicked(i)}
+              onPointerEnter={(e) => e.pointerType === "mouse" && setPicked(i)}
+              onFocus={() => setPicked(i)}
+              aria-pressed={i === picked}
+              aria-label={`${name(i)}, ${count(w.done.length, "task")} finished`}
+              className="relative min-w-0 flex-1"
+            >
+              <span className="absolute inset-x-0 bottom-9 top-6" aria-hidden>
+                <span
+                  className={`pad absolute left-1/2 -translate-x-1/2 -translate-y-1/2 !transition-none ${i === picked ? "!h-5 !w-5" : ""}`}
+                  data-filled={i === picked}
+                  style={{ top: `${y(w.done.length)}%` }}
+                />
+              </span>
+              <span className={`absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap text-[15px] ${i === picked ? "font-semibold text-plate-ink" : "text-plate-ink-2"} ${(weeks.length - 1 - i) % 2 ? "max-sm:hidden" : ""}`} aria-hidden>
+                {day(w.from)}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {/* Two lines are kept free so the page never moves while you point along */}
+      <p className="mt-5 min-h-[3.2em] max-w-[80ch] text-[17px] leading-relaxed" aria-live="polite">
+        <strong className="font-semibold">
+          {name(Math.min(picked, weeks.length - 1))}: {week.done.length || "nothing"} finished.
+        </strong>{" "}
+        <span className="text-plate-ink-2">
+          {week.done
+            .slice(0, 4)
+            .map((t) => t.title)
+            .join(", ")}
+          {week.done.length > 4 && ` and ${week.done.length - 4} more`}
+        </span>
+      </p>
+    </section>
+  );
+}

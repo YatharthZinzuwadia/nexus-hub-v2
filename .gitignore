@@ -44,3 +44,6 @@ next-env.d.ts
 lib/supabase/.temp
 
 .env.local
+
+# storybook
+/storybook-static

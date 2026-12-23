@@ -232,6 +232,9 @@ export async function getStorageQuota(userId: string) {
     .single();
 
   if (error) {
+    // PGRST116 is "no row". Anything else is a failed read, which the query
+    // retries; answering 0 would tell the user their files are gone.
+    if (error.code !== "PGRST116") throw error;
     // Note: If a user hasn't uploaded anything yet, the record might not exist.
     // We return a default of 0 used and 1GB limit (1073741824 bytes).
     return { used_bytes: 0, quota_bytes: 1073741824 };
