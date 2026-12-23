@@ -1,26 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, IBM_Plex_Mono } from "next/font/google";
+import { geistSans, plexMono } from "./fonts";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/next";
 import { AuthProvider } from "@/lib/providers/auth-provider";
 import { ThemeProvider } from "@/lib/providers/theme-provider";
 import { QueryProvider } from "@/lib/providers/query-provider";
 import { ThemedToaster } from "@/app/components/ui/ThemedToaster";
-
-// Self-hosted by next/font: no render-blocking Google CSS, no layout shift
-// Geist for reading and controls (the original NexusHub sans), Plex Mono for the terminal voice
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  display: "swap",
-});
 
 const SITE_URL = "https://nexus-hub-rho.vercel.app";
 

@@ -343,7 +343,7 @@ function RunPanel({ run, userId, onNavigate }: { run: AgentRun; userId?: string;
   );
 }
 
-function StepRow({ step, last }: { step: AgentStep; last: boolean }) {
+export function StepRow({ step, last }: { step: AgentStep; last: boolean }) {
   return (
     <li className="relative flex gap-3 pb-5 last:pb-0">
       {!last && (

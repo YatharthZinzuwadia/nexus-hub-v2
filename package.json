@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "storybook": "storybook dev -p 6006",
+    "storybook:build": "storybook build"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
@@ -31,13 +33,18 @@
     "zustand": "^5.0.10"
   },
   "devDependencies": {
+    "@storybook/addon-a11y": "^11",
+    "@storybook/addon-docs": "^11",
+    "@storybook/nextjs-vite": "^11",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^25.2.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.0.10",
+    "storybook": "^11",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite": "^8"
   }
 }

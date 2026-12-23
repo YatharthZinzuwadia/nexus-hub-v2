@@ -295,7 +295,7 @@ export default function TaskManager(_props: TaskManagerProps) {
 
 /* -------------------------------------------------------------------------- */
 
-function TaskCard({
+export function TaskCard({
   task,
   overdue,
   dragging,
