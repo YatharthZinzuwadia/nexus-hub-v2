@@ -434,7 +434,7 @@ export default function FilesManager(_props: FilesManagerProps) {
                   onClick={() => setFolderId(crumb.id)}
                   aria-current={last ? "page" : undefined}
                   className={`min-h-11 max-w-[220px] truncate px-1 transition-colors ${
-                    last ? "font-trace text-[21px] text-ink" : "text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink"
+                    last ? "head text-[18px] text-ink" : "text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink"
                   }`}
                 >
                   {crumb.name}
@@ -443,7 +443,7 @@ export default function FilesManager(_props: FilesManagerProps) {
             );
           })}
           {!loading && (
-            <li className="ml-1 font-trace text-[21px] text-ink-3">{items.length}</li>
+            <li className="ml-1 head text-[18px] text-ink-3">{items.length}</li>
           )}
         </ol>
       </nav>
@@ -465,7 +465,7 @@ export default function FilesManager(_props: FilesManagerProps) {
               {uploads.slice(0, 4).map((u) => (
                 <li key={u.name} className="flex items-center gap-2 text-[15px] text-ink-2">
                   {u.done ? (
-                    <span className="pad !h-3.5 !w-3.5 !border-2" data-filled="true" aria-hidden />
+                    <span className="pad !h-3.5 !w-3.5" data-filled="true" aria-hidden />
                   ) : (
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-3" aria-hidden />
                   )}
@@ -553,8 +553,8 @@ export default function FilesManager(_props: FilesManagerProps) {
             transition={{ duration: 0.15 }}
             className="pointer-events-none fixed inset-0 z-[70] grid place-items-center bg-[var(--scrim)] p-6"
           >
-            <div className="footprint flex flex-col items-center border-2 border-gold bg-surface-1 px-12 py-12 text-center [--cut:24px]">
-              <p className="font-trace text-[28px] leading-tight text-ink">Drop to upload</p>
+            <div className="footprint flex flex-col items-center border border-gold bg-surface-1 px-12 py-12 text-center [--cut:12px]">
+              <p className="head text-[23px] leading-tight text-ink">Drop to upload</p>
               <p className="mt-1.5 text-ink-2">They go into {here.name}.</p>
             </div>
           </motion.div>
@@ -687,7 +687,7 @@ export function GridItem({ file, onOpen, menu }: { file: DBFile; onOpen: () => v
         aria-label={`${isFolder ? "Open folder" : "View"} ${file.name}`}
       >
         {/* A file wears its type the way a chip wears its part number */}
-        <span className={`flex h-9 items-center font-trace text-[26px] uppercase leading-none ${isFolder ? "text-gold" : "text-ink-3"}`} aria-hidden>
+        <span className={`flex h-9 items-center font-trace text-[21px] uppercase leading-none ${isFolder ? "text-gold" : "text-ink-3"}`} aria-hidden>
           {isFolder ? <FilesIcon width={32} height={32} strokeWidth={1.7} /> : ext}
         </span>
         <span className="mt-4 block min-w-0">

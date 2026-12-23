@@ -37,7 +37,7 @@ export function MaskSwitch({ labels = false }: { labels?: boolean }) {
               className={`block rounded-[2px] outline-2 transition-transform ${labels ? "h-5 w-5" : "h-4 w-4 group-hover:scale-110"} ${
                 on ? "outline-gold" : "outline-line-strong"
               }`}
-              style={{ background: SWATCH[m.id], outlineStyle: "solid", outlineOffset: 1, outlineWidth: on ? 2 : 1 }}
+              style={{ background: SWATCH[m.id], outlineStyle: "solid", outlineOffset: 1, outlineWidth: on ? 1.5 : 1 }}
             />
             {labels && m.label}
           </button>

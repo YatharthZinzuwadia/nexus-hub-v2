@@ -93,7 +93,7 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
 
         <motion.div className={`${active ? "order-2" : "order-1"} space-y-4 lg:order-1 lg:col-span-5 xl:col-span-4`} {...enter(0.1)}>
           <section aria-labelledby="agents-list" className="panel p-2.5">
-            <h2 id="agents-list" className="px-3 pb-2 pt-3 font-trace text-[23px] leading-tight text-ink">
+            <h2 id="agents-list" className="px-3 pb-2 pt-3 head text-[19px] leading-tight text-ink">
               Agents
             </h2>
             <ul>
@@ -129,7 +129,7 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
           {runs.length > 0 && (
             <section aria-labelledby="history" className="panel p-2.5">
               <div className="flex items-center justify-between px-3 pb-1 pt-2.5">
-                <h2 id="history" className="font-trace text-[23px] leading-tight text-ink">
+                <h2 id="history" className="head text-[19px] leading-tight text-ink">
                   Recent runs
                 </h2>
                 <button type="button" className="btn btn-ghost btn-sm -my-1" onClick={clear} aria-label="Clear run history">
@@ -188,7 +188,7 @@ function RunPanel({ run, userId, onNavigate }: { run: AgentRun; userId?: string;
       <div className="plate flex flex-wrap items-center gap-4 px-5 py-4">
         <wf.icon className="h-6 w-6 shrink-0" strokeWidth={1.75} aria-hidden />
         <div className="min-w-[10rem] flex-1">
-          <h2 className="truncate font-trace text-[23px] leading-tight">{wf.name}</h2>
+          <h2 className="truncate head text-[19px] leading-tight">{wf.name}</h2>
           <p className="truncate text-[15px] text-plate-ink-2">
             {elapsed}
           </p>
@@ -248,7 +248,7 @@ function RunPanel({ run, userId, onNavigate }: { run: AgentRun; userId?: string;
                   {run.metrics.map((m) => (
                     <div key={m.label} className="flex flex-col-reverse">
                       <dt className="text-[15px] text-ink-2">{m.label}</dt>
-                      <dd className="font-trace text-[28px] leading-tight text-ink">{m.value}</dd>
+                      <dd className="head text-[23px] leading-tight text-ink">{m.value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -413,7 +413,7 @@ function HowItWorks() {
   const steps = ["Read", "Think", "Suggest", "You approve", "Write"];
   return (
     <div className="panel p-6 sm:p-9">
-      <h2 className="font-trace text-[clamp(1.5rem,1.1rem+1.4vw,2.125rem)] leading-tight text-ink">Pick an agent to start</h2>
+      <h2 className="head text-[clamp(1.5rem,1.1rem+1.4vw,2.125rem)] leading-tight text-ink">Pick an agent to start</h2>
       <p className="mt-2 max-w-[52ch] text-[17px] text-ink-2">Each one works the same way, and stops at the fourth step until you say yes.</p>
       <ol className="relative mt-9 flex flex-col gap-5 sm:flex-row sm:gap-0">
         <span className="absolute bottom-3 left-[7px] top-3 w-0.5 bg-line-strong sm:inset-x-[10%] sm:bottom-auto sm:top-[8px] sm:h-0.5 sm:w-auto" aria-hidden />

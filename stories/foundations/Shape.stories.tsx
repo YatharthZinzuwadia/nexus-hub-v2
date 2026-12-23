@@ -18,14 +18,14 @@ type Story = StoryObj;
 export const __namedExportsOrder = ["CutCorner", "Surfaces", "Footprint"];
 
 export const CutCorner: Story = {
-  parameters: { code: '<div className="cut [--cut:18px]" />' },
+  parameters: { code: '<div className="cut [--cut:8px]" />' },
   render: () => (
     <ul className="mx-auto grid max-w-3xl grid-cols-2 gap-6 sm:grid-cols-4">
       {[
-        ["8px", "Fields, small buttons"],
-        ["14px", "Buttons"],
-        ["18px", "Panels and dialogs"],
-        ["28px", "The red plate"],
+        ["5px", "Small buttons"],
+        ["6px", "Buttons"],
+        ["8px", "Panels"],
+        ["12px", "Dialogs and the red plate"],
       ].map(([cut, use]) => (
         <li key={cut}>
           <div className="cut aspect-square border-2 border-gold bg-surface-1" style={{ "--cut": cut } as CSSProperties} />

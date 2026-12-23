@@ -5,17 +5,15 @@
 import Link from "next/link";
 import GuestButton from "../ui/GuestButton";
 import { Magnetic } from "../ui/Magnetic";
-import { TraceText } from "../ui/TraceText";
+import { Headline } from "../ui/Headline";
 
 export default function OnboardingWelcome({ onNext }: { onNext: () => void }) {
   return (
     <>
-      <h1 className="font-trace text-[clamp(2.125rem,1.1rem+4vw,4.25rem)] leading-[1.08] text-ink">
-        <TraceText draw spread={520} signalFrom={11}>
-          Your work, on one board
-        </TraceText>
+      <h1 className="text-[clamp(2.25rem,1.2rem+3.6vw,4rem)] font-medium leading-[1.04] tracking-[-0.032em] text-ink">
+        <Headline draw>Your work, on one board</Headline>
       </h1>
-      <p className="mt-5 max-w-[42ch] text-[19px] leading-relaxed text-ink-2">
+      <p className="mt-5 max-w-[42ch] text-[19px] leading-relaxed text-pretty text-ink-2">
         Projects, tasks and files, wired together. You always see what needs you next, and four agents help keep it tidy.
       </p>
       <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">

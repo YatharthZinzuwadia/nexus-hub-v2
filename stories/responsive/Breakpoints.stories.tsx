@@ -23,7 +23,7 @@ function WidthReadout() {
   const current = STEPS.findLastIndex(([, from]) => width >= from);
   return (
     <div className="mx-auto max-w-2xl">
-      <p className="font-trace text-4xl text-ink sm:text-5xl">{width}px</p>
+      <p className="head text-4xl text-ink sm:text-5xl">{width}px</p>
       <ol className="mt-6">
         {STEPS.map(([name, from, change], i) => (
           <li
@@ -85,7 +85,7 @@ export const ProjectGrid: Story = {
         ["Nexus Hub", "The workspace you're looking at."],
       ].map(([t, pitch]) => (
         <li key={t} className="panel p-5">
-          <p className="font-trace text-[21px] text-ink">{t}</p>
+          <p className="head text-[18px] text-ink">{t}</p>
           <p className="mt-1.5 text-[15px] text-ink-2">{pitch}</p>
         </li>
       ))}

@@ -81,7 +81,7 @@ export default function SignupPage() {
     >
       {sentTo ? (
         <div className="plate p-6" role="status">
-          <h2 className="font-trace text-[23px] leading-tight">Check your inbox</h2>
+          <h2 className="head text-[19px] leading-tight">Check your inbox</h2>
           <p className="mt-2 break-words text-plate-ink-2">
             We sent a link to <span className="font-semibold text-plate-ink">{sentTo}</span>. Open it, then sign in.
           </p>

@@ -23,7 +23,7 @@ const SPACE = 280;
 
 interface TraceTextProps {
   children: string;
-  /** Stroke width in font units: 54 light, 76 regular, 118 bold */
+  /** Stroke width in font units: 44 light, 62 regular, 92 bold */
   weight?: number;
   /** Route the strokes on when the text mounts */
   draw?: boolean;
@@ -35,6 +35,9 @@ interface TraceTextProps {
   signalFrom?: number;
   className?: string;
 }
+
+/** Periods and i-dots: a line with no length, drawn as a short square dash */
+const isDot = (line: Point[]) => line.every(([x, y]) => x === line[0][0] && y === line[0][1]);
 
 /** One unbreakable run of letters as an inline SVG on the text baseline. */
 function Run({
@@ -66,7 +69,11 @@ function Run({
           <path
             key={j}
             pathLength={1}
-            d={line.map(([px, py], n) => `${n ? "L" : "M"}${x + px} ${-(py * k + weight / 2)}`).join("") + (line.length < 2 || line.every((p) => p[0] === line[0][0] && p[1] === line[0][1]) ? "h0.1" : "")}
+            d={
+              isDot(line)
+                ? `M${x + line[0][0] - weight * 0.6} ${-(line[0][1] * k + weight / 2)}h${weight * 1.2}`
+                : line.map(([px, py], n) => `${n ? "L" : "M"}${x + px} ${-(py * k + weight / 2)}`).join("")
+            }
           />
         ))}
       </g>
@@ -80,8 +87,8 @@ function Run({
       fill="none"
       stroke="currentColor"
       strokeWidth={weight}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeLinecap="butt"
+      strokeLinejoin="miter"
       aria-hidden
     >
       {letters}
@@ -91,7 +98,7 @@ function Run({
 
 export function TraceText({
   children: text,
-  weight = 80,
+  weight = 62,
   draw = false,
   delay = 0,
   spread = 260,
@@ -138,9 +145,9 @@ export function TraceText({
 export function Mark({ size = 36, className = "" }: { size?: number; className?: string }) {
   return (
     <svg viewBox="0 0 40 40" width={size} height={size} className={`shrink-0 ${className}`} aria-hidden>
-      <path d="M1 13h38M1 20h38M1 27h38" stroke="var(--gold)" strokeWidth="3.2" />
-      <path d="M11 4h23.5a1.5 1.5 0 0 1 1.500 1.500v29a1.500 1.500 0 0 1-1.500 1.500h-29a1.500 1.500 0 0 1-1.500-1.500V11Z" fill="var(--mark, oklch(0.52 0.2 27.5))" />
-      <path d="m11 14 6 6-6 6M20.500 26.500h9" fill="none" stroke="oklch(0.99 0.01 60)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M1 13h38M1 20h38M1 27h38" stroke="var(--gold)" strokeWidth="2.2" />
+      <path d="M9.500 4h25a1.5 1.5 0 0 1 1.500 1.500v29a1.500 1.500 0 0 1-1.500 1.500h-29a1.500 1.500 0 0 1-1.500-1.500V9.500Z" fill="var(--mark, oklch(0.44 0.16 26.5))" />
+      <path d="m11.5 14 6 6-6 6M20.500 26.500h8.500" fill="none" stroke="oklch(0.97 0.01 60)" strokeWidth="2.2" strokeLinecap="butt" strokeLinejoin="miter" />
     </svg>
   );
 }
@@ -150,7 +157,7 @@ export function Logo({ size = 32, draw = false }: { size?: number; draw?: boolea
   return (
     <span className="inline-flex items-center gap-2.5">
       <Mark size={size} />
-      <TraceText weight={104} draw={draw} signalFrom={5} className="whitespace-nowrap text-[19px] leading-none text-ink">
+      <TraceText weight={84} draw={draw} signalFrom={5} className="whitespace-nowrap text-[17px] leading-none text-ink">
         NEXUSHUB
       </TraceText>
     </span>

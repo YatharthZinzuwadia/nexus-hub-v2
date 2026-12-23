@@ -7,7 +7,7 @@
 
 import PublicFrame from "./PublicFrame";
 import GuestButton from "../ui/GuestButton";
-import { TraceText } from "../ui/TraceText";
+import { Headline } from "../ui/Headline";
 
 export default function AuthLayout({ title, picture, children }: { title: string; picture: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -16,7 +16,7 @@ export default function AuthLayout({ title, picture, children }: { title: string
         <div className="hidden lg:block">{picture}</div>
         <div className="mx-auto w-full max-w-[440px]">
           <h1 className="display text-ink">
-            <TraceText draw>{title}</TraceText>
+            <Headline draw>{title}</Headline>
           </h1>
           <div className="mt-6">{children}</div>
           <div className="mt-7 border-t border-line-strong pt-6">

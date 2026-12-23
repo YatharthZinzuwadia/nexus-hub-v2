@@ -87,9 +87,9 @@ export default function TitleTrace() {
 
   return (
     <svg className="pointer-events-none fixed inset-0 z-[35] hidden h-full w-full md:block" fill="none" aria-hidden>
-      <path ref={line} pathLength={1} strokeDasharray="1" stroke="var(--signal)" strokeWidth={2.5} strokeLinejoin="round" />
+      <path ref={line} pathLength={1} strokeDasharray="1" stroke="var(--signal)" strokeWidth={1.5} strokeLinejoin="round" />
       <g ref={via} style={{ opacity: 0 }}>
-        <circle r={4} fill="var(--surface-0)" stroke="var(--gold)" strokeWidth={2.5} />
+        <circle r={3.25} fill="var(--surface-0)" stroke="var(--gold)" strokeWidth={1.5} />
       </g>
     </svg>
   );

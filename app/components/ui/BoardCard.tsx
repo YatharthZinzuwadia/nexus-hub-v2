@@ -11,7 +11,6 @@
 
 import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { useMediaQuery, usePhone } from "@/hooks/useMediaQuery";
-import { TraceText } from "./TraceText";
 
 interface BoardCardProps {
   name: string;
@@ -23,8 +22,8 @@ interface BoardCardProps {
   photo: ReactNode;
 }
 
-const WIDE = { w: 640, h: 396, socket: { x: 456, y: 40, size: 140 }, contacts: 6, name: 46, text: 18, lanes: [226, 292] };
-const TALL = { w: 358, h: 392, socket: { x: 226, y: 32, size: 100 }, contacts: 3, name: 34, text: 17, lanes: [222, 280] };
+const WIDE = { w: 640, h: 396, socket: { x: 456, y: 40, size: 140 }, contacts: 6, name: 38, text: 17, lanes: [226, 292] };
+const TALL = { w: 358, h: 392, socket: { x: 226, y: 32, size: 100 }, contacts: 3, name: 30, text: 16, lanes: [222, 280] };
 
 /**
  * One trace per contact, up from the pad, along its own lane and into a pin.
@@ -61,7 +60,7 @@ export function BoardCard({ name, handle, role, location, skills, photo }: Board
   const traces = wires(shape, shown.length);
   const { socket } = shape;
   // The name steps down until its longest unbroken word clears the portrait
-  // (a traced letter is about 0.62em wide), then wraps between words
+  // (a letter is about 0.6em wide), then wraps between words
   const longest = Math.max(1, ...name.split(/\s+/).map((word) => word.length));
   const nameSize = Math.min(name.length > 16 ? shape.name * 0.76 : shape.name, (socket.x - 50) / (longest * 0.62));
   const u = (n: number) => `calc(${n} * var(--u))`;
@@ -84,10 +83,10 @@ export function BoardCard({ name, handle, role, location, skills, photo }: Board
       <div
         ref={ref}
         className="board-card-body plate"
-        style={{ aspectRatio: `${shape.w} / ${shape.h}`, "--u": `calc(100cqw / ${shape.w})`, "--cut": u(30) } as CSSProperties}
+        style={{ aspectRatio: `${shape.w} / ${shape.h}`, "--u": `calc(100cqw / ${shape.w})`, "--cut": u(20) } as CSSProperties}
       >
         <svg viewBox={`0 0 ${shape.w} ${shape.h}`} className="absolute inset-0 h-full w-full" fill="none" aria-hidden>
-          <g stroke="var(--plate-ink)" strokeOpacity="0.34" strokeWidth="3" strokeLinejoin="round">
+          <g stroke="var(--plate-ink)" strokeOpacity="0.3" strokeWidth="1.5" strokeLinejoin="round">
             {traces.map((t, i) => (
               <path key={i} d={t.d} />
             ))}
@@ -96,18 +95,18 @@ export function BoardCard({ name, handle, role, location, skills, photo }: Board
 
         {/* The socket and its pins */}
         {traces.map((t, i) => (
-          <span key={i} className="foil absolute" style={{ left: u(t.pin - 5), top: u(socket.y + socket.size), width: u(10), height: u(16) }} aria-hidden />
+          <span key={i} className="foil absolute" style={{ left: u(t.pin - 4), top: u(socket.y + socket.size), width: u(8), height: u(15) }} aria-hidden />
         ))}
         <div
-          className="cut absolute overflow-hidden border-2 border-gold bg-surface-1 font-trace text-ink"
-          style={{ left: u(socket.x), top: u(socket.y), width: u(socket.size), height: u(socket.size), fontSize: u(socket.size * 0.42), "--cut": u(16) } as CSSProperties}
+          className="cut absolute overflow-hidden border border-gold bg-surface-1 head text-ink"
+          style={{ left: u(socket.x), top: u(socket.y), width: u(socket.size), height: u(socket.size), fontSize: u(socket.size * 0.34), "--cut": u(10) } as CSSProperties}
         >
           {photo}
         </div>
 
         <div className="absolute" style={{ left: u(30), top: u(40), width: u(socket.x - 50) }}>
-          <h2 className="leading-[1.12] text-plate-ink [overflow-wrap:anywhere]" style={{ fontSize: u(nameSize) }}>
-            <TraceText>{name}</TraceText>
+          <h2 className="head leading-[1.12] text-plate-ink [overflow-wrap:anywhere]" style={{ fontSize: u(nameSize) }}>
+            {name}
           </h2>
           <div className="font-medium leading-[1.45] text-plate-ink-2" style={{ fontSize: u(shape.text), marginTop: u(10) }}>
             {role && <p className="line-clamp-2 text-plate-ink">{role}</p>}
@@ -127,7 +126,7 @@ export function BoardCard({ name, handle, role, location, skills, photo }: Board
             <span className="max-w-full truncate px-1 text-center font-semibold text-plate-ink" style={{ fontSize: u(15), lineHeight: u(22), paddingBottom: u(6) }}>
               {skill}
             </span>
-            <span className="foil block" style={{ width: u(44), height: u(38) }} />
+            <span className="foil block" style={{ width: u(36), height: u(34) }} />
           </div>
         ))}
       </div>

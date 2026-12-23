@@ -24,13 +24,17 @@ export default meta;
 /** A small page of real parts for the swarms to assemble. */
 function Built() {
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => (root.current ? playAgentBuild(root.current) : undefined), []);
+  useEffect(() => {
+    // playAgentBuild leaves this choice to whoever calls it
+    if (!root.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    return playAgentBuild(root.current);
+  }, []);
   return (
     <div ref={root}>
       <PageHeader title="PROJECT_REPOSITORY" path="Built while you watch." />
       <div className="grid gap-6 sm:grid-cols-[1.4fr_1fr]">
         <section data-build className="plate min-h-52 p-6">
-          <h2 className="font-trace text-[24px] leading-tight">Next up</h2>
+          <h2 className="head text-[20px] leading-tight">Next up</h2>
           {sampleTasks.slice(0, 3).map((t) => (
             <p key={t.id} className="mt-4 flex items-center gap-3">
               <span className="pad" />

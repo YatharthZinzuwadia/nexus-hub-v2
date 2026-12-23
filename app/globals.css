@@ -49,6 +49,9 @@
   --font-mono: var(--font-code-face), ui-monospace, "SFMono-Regular", monospace;
   --font-trace: var(--font-trace-face), var(--font-code-face), ui-monospace, monospace;
 
+  /* A touch lighter than the usual 600: emphasis, not volume */
+  --font-weight-semibold: 560;
+
   /* Corners are nearly square; the cut corner (below) does the talking */
   --radius-xs: 2px;
   --radius-sm: 3px;
@@ -82,23 +85,23 @@
   --ink-3: oklch(0.665 0.012 60);
 
   /* --signal is for lines and text on the mask, --signal-fill for solid areas */
-  --signal: oklch(0.675 0.215 28);
-  --signal-fill: oklch(0.56 0.215 27.5);
-  --signal-strong: oklch(0.61 0.22 27.5);
-  --signal-soft: oklch(0.675 0.215 28 / 0.15);
+  --signal: oklch(0.665 0.19 27);
+  --signal-fill: oklch(0.465 0.168 26.5);
+  --signal-strong: oklch(0.51 0.18 27);
+  --signal-soft: oklch(0.665 0.19 27 / 0.14);
   --signal-ink: oklch(0.99 0.008 60);
   --late: var(--signal); /* pads and pins of late tasks */
 
-  --gold: oklch(0.83 0.1 86);
-  --gold-deep: oklch(0.6 0.085 76);
+  --gold: oklch(0.8 0.066 84);
+  --gold-deep: oklch(0.55 0.05 78);
   --gold-ink: oklch(0.2 0.03 70);
 
   /* The plate: one block of solid mask colour per screen, for what matters now */
-  --plate: oklch(0.44 0.168 27.5);
-  --plate-2: oklch(0.385 0.148 27.5);
-  --plate-line: oklch(0.99 0.02 40 / 0.2);
+  --plate: oklch(0.345 0.122 26);
+  --plate-2: oklch(0.3 0.104 26);
+  --plate-line: oklch(0.99 0.02 40 / 0.16);
   --plate-ink: oklch(0.985 0.01 60);
-  --plate-ink-2: oklch(0.885 0.05 40);
+  --plate-ink-2: oklch(0.835 0.03 40);
 
   --success: oklch(0.78 0.14 150);
   --warning: oklch(0.81 0.135 75);
@@ -121,28 +124,28 @@
 [data-theme="red"] {
   color-scheme: dark;
 
-  --surface-0: oklch(0.36 0.142 27);
-  --surface-1: oklch(0.318 0.124 27);
-  --surface-2: oklch(0.402 0.15 27);
-  --surface-3: oklch(0.465 0.165 27.5);
+  --surface-0: oklch(0.285 0.096 26);
+  --surface-1: oklch(0.25 0.082 26);
+  --surface-2: oklch(0.325 0.102 26);
+  --surface-3: oklch(0.385 0.115 26.5);
   --line: oklch(0.99 0.02 50 / 0.18);
   --line-strong: oklch(0.99 0.02 50 / 0.36);
   --ink-1: oklch(0.985 0.01 70);
   --ink-2: oklch(0.905 0.035 50);
   --ink-3: oklch(0.835 0.055 45);
 
-  --signal: oklch(0.89 0.1 88);
-  --signal-fill: oklch(0.89 0.1 88);
-  --signal-strong: oklch(0.94 0.08 90);
-  --signal-soft: oklch(0.89 0.1 88 / 0.17);
+  --signal: oklch(0.86 0.068 85);
+  --signal-fill: oklch(0.84 0.066 85);
+  --signal-strong: oklch(0.89 0.055 87);
+  --signal-soft: oklch(0.86 0.068 85 / 0.15);
   --signal-ink: oklch(0.27 0.1 27);
   --late: var(--ink-1); /* signal is copper here, so late must differ from it */
 
-  --gold: oklch(0.88 0.1 88);
-  --gold-deep: oklch(0.69 0.1 70);
+  --gold: oklch(0.83 0.068 85);
+  --gold-deep: oklch(0.6 0.062 74);
 
-  --plate: oklch(0.17 0.022 28);
-  --plate-2: oklch(0.22 0.03 28);
+  --plate: oklch(0.165 0.012 28);
+  --plate-2: oklch(0.21 0.016 28);
   --plate-line: oklch(0.99 0.02 40 / 0.14);
   --plate-ink: oklch(0.975 0.01 60);
   --plate-ink-2: oklch(0.8 0.03 45);
@@ -151,8 +154,8 @@
   --warning: oklch(0.88 0.12 80);
   --info: oklch(0.88 0.06 235);
 
-  --trace: oklch(0.402 0.155 27.5);
-  --trace-lit: oklch(0.45 0.165 28);
+  --trace: oklch(0.325 0.105 26);
+  --trace-lit: oklch(0.365 0.112 26.5);
 
   --stage: #1c0405;
   --scrim: oklch(0.16 0.06 27 / 0.8);
@@ -175,18 +178,18 @@
   --ink-2: oklch(0.385 0.014 45);
   --ink-3: oklch(0.48 0.014 50);
 
-  --signal: oklch(0.525 0.205 27.5);
-  --signal-fill: oklch(0.525 0.205 27.5);
-  --signal-strong: oklch(0.475 0.195 27.5);
-  --signal-soft: oklch(0.525 0.205 27.5 / 0.11);
+  --signal: oklch(0.475 0.175 26.5);
+  --signal-fill: oklch(0.455 0.168 26.5);
+  --signal-strong: oklch(0.41 0.155 26);
+  --signal-soft: oklch(0.475 0.175 26.5 / 0.1);
   --signal-ink: oklch(0.99 0.006 60);
   --late: var(--signal);
 
-  --gold: oklch(0.72 0.115 80);
-  --gold-deep: oklch(0.57 0.095 72);
+  --gold: oklch(0.67 0.078 80);
+  --gold-deep: oklch(0.57 0.062 76);
 
-  --plate: oklch(0.5 0.19 27.5);
-  --plate-2: oklch(0.445 0.17 27.5);
+  --plate: oklch(0.375 0.136 26);
+  --plate-2: oklch(0.33 0.118 26);
 
   --success: oklch(0.5 0.13 150);
   --warning: oklch(0.52 0.12 62);
@@ -198,6 +201,15 @@
   --stage: #e9e7e2;
   --scrim: oklch(0.25 0.012 50 / 0.55);
   --shadow: oklch(0.35 0.03 50);
+}
+
+/* The plate swaps --gold, so its metal is worked out again from there */
+:root,
+[data-theme],
+.plate {
+  /* Contacts are plated metal: lit from above, never a flat yellow */
+  --metal: linear-gradient(180deg, color-mix(in oklch, var(--gold) 84%, white), var(--gold) 26%, color-mix(in oklch, var(--gold) 55%, var(--gold-deep)));
+  --metal-rest: linear-gradient(180deg, color-mix(in oklch, var(--gold-deep) 82%, white), var(--gold-deep) 30%, color-mix(in oklch, var(--gold-deep) 78%, black));
 }
 
 /* Derived from the mask, so all three themes share one definition */
@@ -219,7 +231,7 @@
   --topbar-h: 56px;
   --tabbar-h: 70px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --cut: 12px; /* the pin-1 corner */
+  --cut: 8px; /* the pin-1 corner */
 }
 /* Without bevelled corners a 12px cut would read as one round corner */
 @supports not (corner-shape: bevel) {
@@ -352,6 +364,10 @@
   canvas {
     max-width: 100%;
   }
+  /* Lucide draws at 2px; everything here is a finer line */
+  .lucide {
+    stroke-width: 1.6;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -383,16 +399,21 @@
 
   /* Type ------------------------------------------------------------------- */
   .display {
-    font-family: var(--font-trace);
-    font-size: clamp(1.625rem, 0.9rem + 3.1vw, 3.25rem);
-    line-height: 1.12;
-    font-weight: 400;
+    font-size: clamp(1.75rem, 1.1rem + 2.4vw, 2.875rem);
+    line-height: 1.08;
+    font-weight: 500;
+    letter-spacing: -0.024em;
   }
   .title {
-    font-family: var(--font-trace);
-    font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
-    line-height: 1.2;
-    font-weight: 400;
+    font-size: clamp(1.1875rem, 1.05rem + 0.6vw, 1.5rem);
+    line-height: 1.25;
+    font-weight: 560;
+    letter-spacing: -0.012em;
+  }
+  /* Headings inside a screen, and names. Size comes from the element. */
+  .head {
+    font-weight: 560;
+    letter-spacing: -0.012em;
   }
 
   /* Surfaces --------------------------------------------------------------- */
@@ -425,7 +446,11 @@
     --late: var(--plate-ink);
     --signal-soft: color-mix(in oklch, var(--gold) 20%, transparent);
     --warning: var(--gold);
-    background: var(--plate);
+    /* Matte mask: light falls off down the board, and the top edge catches it */
+    background:
+      linear-gradient(176deg, oklch(1 0 0 / 0.045), transparent 38%, oklch(0 0 0 / 0.14)),
+      var(--plate);
+    box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.07);
     color: var(--plate-ink);
     border-radius: var(--radius-sm);
     border-top-left-radius: calc(var(--cut) * 1.5);
@@ -433,8 +458,8 @@
   }
   /* On the white and black masks --gold must stay bright on red */
   [data-theme="light"] .plate {
-    --gold: oklch(0.88 0.095 88);
-    --gold-deep: oklch(0.72 0.1 60);
+    --gold: oklch(0.83 0.066 85);
+    --gold-deep: oklch(0.6 0.06 74);
   }
 
   /* Anything that floats is solid: nothing shows through a dialog or a menu */
@@ -493,7 +518,7 @@
 
   /* Buttons ---------------------------------------------------------------- */
   .btn {
-    --cut: 8px;
+    --cut: 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -508,7 +533,7 @@
     corner-bottom-right-shape: bevel;
     font-family: var(--font-sans);
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 560;
     line-height: 1;
     white-space: nowrap;
     transition:
@@ -556,7 +581,7 @@
   /* On the plate, the main action is a bare copper contact */
   .btn-gold,
   .plate .btn-primary {
-    background: var(--gold);
+    background: var(--metal);
     color: var(--gold-ink);
   }
   @media (hover: hover) and (pointer: fine) {
@@ -582,16 +607,16 @@
   }
 
   .btn-sm {
-    --cut: 6px;
+    --cut: 5px;
     height: 2.125rem;
     padding-inline: 0.75rem;
     font-size: 14px;
   }
   .btn-lg {
-    --cut: 11px;
-    height: 3.25rem;
+    --cut: 8px;
+    height: 3.125rem;
     padding-inline: 1.625rem;
-    font-size: 16.5px;
+    font-size: 16px;
   }
   .btn-icon {
     width: 2.625rem;
@@ -655,7 +680,7 @@
     display: block;
     margin-bottom: 0.375rem;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 560;
     color: var(--ink-1);
   }
 
@@ -694,10 +719,10 @@
   .pad {
     display: inline-block;
     flex-shrink: 0;
-    width: 1.125rem;
-    height: 1.125rem;
+    width: 1rem;
+    height: 1rem;
     border-radius: 999px;
-    border: 3px solid var(--gold);
+    border: 1.75px solid var(--gold);
     background: var(--surface-0);
     transition:
       background-color 160ms ease,
@@ -721,7 +746,7 @@
   }
   @media (hover: hover) and (pointer: fine) {
     button:hover > .pad {
-      transform: scale(1.15);
+      transform: scale(1.1);
     }
   }
 
@@ -748,7 +773,7 @@
     height: 2.625rem;
     padding-inline: 0.875rem;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 540;
     color: var(--ink-3);
     transition: color 140ms ease;
   }
@@ -756,7 +781,7 @@
     content: "";
     position: absolute;
     inset: auto 0.625rem 0;
-    height: 4px;
+    height: 2px;
     background: var(--gold);
     transform: scaleY(0);
     transform-origin: bottom;
@@ -841,6 +866,23 @@
   stroke-dasharray: 1 2;
   stroke-dashoffset: 1.02;
   animation: trace-draw 420ms var(--ease-out) var(--at, 0ms) forwards;
+}
+/* Headline: every word rises from behind its own baseline */
+.headline-word {
+  display: inline-block;
+  overflow: clip;
+  overflow-clip-margin: 0.02em;
+  padding-block: 0.08em 0.2em;
+  margin-block: -0.08em -0.2em;
+}
+.headline-word > span {
+  display: inline-block;
+  animation: headline-rise 640ms var(--ease-out) calc(var(--n) * 55ms) both;
+}
+@keyframes headline-rise {
+  from {
+    transform: translateY(105%);
+  }
 }
 @keyframes trace-draw {
   to {
@@ -965,14 +1007,14 @@
 
 /* Project chip (ProjectChip.tsx): a black package on any mask, copper leads */
 .project-chip {
-  --lead: 13px; /* how far a pin sticks out */
+  --lead: 11px; /* how far a pin sticks out */
   --chip-ink: oklch(0.955 0.008 85);
   --chip-ink-2: oklch(0.82 0.01 70);
   --pin-idle: color-mix(in oklch, var(--gold-deep) 62%, transparent);
   color: var(--chip-ink);
 }
 .project-chip-lg {
-  --lead: 18px;
+  --lead: 15px;
 }
 .chip-body {
   position: relative;
@@ -983,17 +1025,18 @@
   min-width: 0;
   min-height: 148px;
   padding: 16px 18px 14px 20px;
-  background: linear-gradient(155deg, oklch(0.21 0.008 40), oklch(0.13 0.006 35) 46%, oklch(0.115 0.006 35));
+  background: linear-gradient(168deg, oklch(0.2 0.005 40), oklch(0.15 0.004 35) 30%, oklch(0.125 0.004 35));
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.07);
   border: 1px solid oklch(0.95 0.01 60 / 0.16);
   border-radius: 3px;
   border-top-left-radius: var(--cut);
   corner-top-left-shape: bevel;
 }
 .project-chip-lg .chip-side-h .chip-pin {
-  width: 19px;
+  width: 17px;
 }
 .project-chip-lg .chip-side-v .chip-pin {
-  height: 19px;
+  height: 17px;
 }
 .project-chip-lg .chip-body {
   min-height: 232px;
@@ -1065,7 +1108,7 @@
       105deg,
       var(--gold-deep) 0%,
       var(--gold) 34%,
-      oklch(0.97 0.05 95) 48%,
+      oklch(0.93 0.035 92) 48%,
       var(--gold) 60%,
       var(--gold-deep) 100%
     )
@@ -1083,8 +1126,8 @@
 .dip {
   position: relative;
   flex-shrink: 0;
-  width: 58px;
-  height: 30px;
+  width: 52px;
+  height: 26px;
   border-radius: 2px;
   background: oklch(0.13 0.01 30);
   box-shadow: inset 0 1px 3px oklch(0 0 0 / 0.6);
@@ -1092,8 +1135,8 @@
 .dip::after {
   content: "";
   position: absolute;
-  inset: 4px auto 4px 4px;
-  width: 23px;
+  inset: 3px auto 3px 3px;
+  width: 22px;
   border-radius: 1px;
   background: oklch(0.62 0.01 60);
   transition:
@@ -1101,13 +1144,16 @@
     background-color 140ms ease;
 }
 .dip[data-on="true"]::after {
-  transform: translateX(27px);
-  background: var(--gold);
+  transform: translateX(24px);
+  background: var(--metal);
 }
 
 /* Layer stack (LayerStack.tsx) ------------------------------------------- */
 .layer-stack {
-  --gap: 2.3cqw;
+  --slab: 1.15cqw; /* how thick one layer is */
+  --edge: oklch(0.6 0.045 80);
+  --edge-mask: oklch(0.2 0.03 30);
+  --gap: 1.5cqw;
   --zoom: 1.24;
   container-type: inline-size;
   position: relative;
@@ -1133,39 +1179,114 @@
   /* The top layer leaves first */
   transition: transform 760ms var(--ease-out) calc((3 - var(--i)) * 45ms);
 }
-/* The edge of the board, a few pixels below its face */
+/* What the slab casts on the layer below it */
 .layer::before {
   content: "";
   position: absolute;
   inset: 0;
-  transform: translateZ(-1.7cqw);
-  background: var(--gold-deep);
+  transform: translateZ(calc(var(--slab) * -1));
+  box-shadow: 0 0 3cqw 0.6cqw oklch(0 0 0 / 0.4);
   transition: opacity 260ms ease;
-  border-radius: 6px;
-  box-shadow: 0 0 40px oklch(0 0 0 / 0.45);
+}
+/* The two cut edges that face the viewer: laminate between two coats of mask */
+.layer-side {
+  position: absolute;
+  background: linear-gradient(var(--to, 180deg), var(--edge-mask) 16%, var(--edge) 16% 84%, var(--edge-mask) 84%);
+  transition: opacity 260ms ease;
+}
+.layer-side-y {
+  left: 0;
+  top: 100%;
+  width: 100%;
+  height: var(--slab);
+  transform-origin: top;
+  transform: rotateX(-90deg);
+  filter: brightness(0.72);
+}
+.layer-side-x {
+  --to: 90deg;
+  left: 100%;
+  top: 0;
+  width: var(--slab);
+  height: 100%;
+  transform-origin: left;
+  transform: rotateY(90deg);
 }
 .layer-face {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: 6px;
   background: var(--surface-2);
-  border: 1px solid var(--line-strong);
   transition:
     filter 260ms ease,
     opacity 260ms ease;
 }
+/* Light from the upper left, falling off across the board */
+.layer-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, oklch(1 0 0 / 0.1), transparent 42%, oklch(0 0 0 / 0.26));
+  box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.1);
+}
+
+/* Components with height, standing on the top layer */
+.layer-parts {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: opacity 260ms ease;
+}
+.layer-part {
+  --body: oklch(0.19 0.004 40);
+  position: absolute;
+  transform-style: preserve-3d;
+  box-shadow: 0.5cqw 0.5cqw 1cqw oklch(0 0 0 / 0.5);
+}
+.layer-part[data-kind="cap"] {
+  --body: oklch(0.62 0.035 70);
+}
+.layer-part > span {
+  position: absolute;
+  background: var(--body);
+}
+.layer-part-top {
+  inset: 0;
+  transform: translateZ(var(--z));
+  background: linear-gradient(120deg, color-mix(in oklch, var(--body) 86%, white), var(--body) 55%) !important;
+  box-shadow: inset 0 0 0 0.5px oklch(1 0 0 / 0.14);
+}
+.layer-part-y {
+  left: 0;
+  top: 100%;
+  width: 100%;
+  height: var(--z);
+  transform-origin: top;
+  transform: rotateX(90deg);
+  filter: brightness(0.5);
+}
+.layer-part-x {
+  left: 100%;
+  top: 0;
+  width: var(--z);
+  height: 100%;
+  transform-origin: left;
+  transform: rotateY(-90deg);
+  filter: brightness(0.75);
+}
 .layer[data-over="true"] .layer-face {
   opacity: 0.1;
 }
-.layer[data-over="true"]::before {
+.layer[data-over="true"] .layer-side,
+.layer[data-over="true"] .layer-parts {
   opacity: 0.12;
-  box-shadow: none;
+}
+.layer[data-over="true"]::before {
+  opacity: 0;
 }
 .layer[data-layer="map"] .layer-face,
 .layer[data-layer="files"] .layer-face {
   background: var(--plate);
-  border-color: var(--plate-line);
 }
 .layer[data-layer="work"] .layer-face {
   background: var(--surface-1);
@@ -1178,10 +1299,10 @@
 }
 .layer-post {
   position: absolute;
-  width: 4px;
+  width: 3px;
   height: calc(var(--gap) * 3);
-  margin-left: -2px;
-  background: var(--gold);
+  margin-left: -1.5px;
+  background: linear-gradient(90deg, var(--gold-deep), color-mix(in oklch, var(--gold) 80%, white) 40%, var(--gold-deep));
   transform-origin: top;
   transform: rotateX(90deg);
   /* Closed, the posts would cut the stacked layers where they cross them */
@@ -1214,14 +1335,14 @@
 /* Splash (SplashScreen.tsx): current runs out of the chip */
 .boot-traces path {
   stroke: var(--signal);
-  stroke-width: 4;
-  stroke-linejoin: round;
+  stroke-width: 2;
+  stroke-linejoin: miter;
   stroke-dasharray: 1;
   animation: boot-run 1500ms cubic-bezier(0.5, 0, 0.3, 1) both;
 }
 .boot-traces .boot-pins {
   stroke: var(--gold);
-  stroke-width: 11;
+  stroke-width: 7;
   stroke-dasharray: none;
   animation: none;
 }

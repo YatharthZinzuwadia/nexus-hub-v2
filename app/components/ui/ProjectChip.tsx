@@ -61,7 +61,7 @@ export function ProjectChip({ project, tasks, size = "sm" }: ProjectChipProps) {
         ? "bg-[var(--late)]"
         : task.status === "done"
           ? "bg-[var(--pin-idle)]"
-          : "bg-gold";
+          : "[background:var(--metal)]";
     return (
       <span
         key={n}
@@ -87,7 +87,7 @@ export function ProjectChip({ project, tasks, size = "sm" }: ProjectChipProps) {
       <div className="flex">
         <div className="chip-side chip-side-v">{left.map(pin)}</div>
         <div className="chip-body">
-          <span className={`line-clamp-2 font-trace leading-[1.12] ${size === "lg" ? "text-[clamp(1.75rem,1rem+2.4vw,2.75rem)]" : "text-[25px]"}`}>
+          <span className={`line-clamp-2 head leading-[1.12] ${size === "lg" ? "text-[clamp(1.5rem,1rem+1.5vw,2.125rem)]" : "text-[21px]"}`}>
             {project.title}
           </span>
           <span className="block truncate text-[14.5px] text-[var(--chip-ink-2)]">{project.tags?.join(", ") || project.language}</span>

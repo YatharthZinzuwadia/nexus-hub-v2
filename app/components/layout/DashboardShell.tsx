@@ -193,7 +193,7 @@ function Rail({
     >
       {/* The board itself starts where the contacts leave the screen edge */}
       <div
-        className={`absolute inset-y-0 left-[var(--rail-inset)] right-0 border border-line-strong bg-surface-1 [--cut:18px] cut-2 transition-shadow duration-200 ${
+        className={`absolute inset-y-0 left-[var(--rail-inset)] right-0 border border-line-strong bg-surface-1 [--cut:12px] cut-2 transition-shadow duration-200 ${
           open ? "shadow-[var(--elevation-3)]" : ""
         }`}
         aria-hidden
@@ -202,9 +202,9 @@ function Rail({
       <div className="relative flex h-full flex-col overflow-hidden">
         <Link href="/dashboard" aria-label="NexusHub home" className="flex h-[72px] shrink-0 items-center pl-[var(--rail-inset)]">
           <span className="grid w-[88px] shrink-0 place-items-center">
-            <Mark size={38} />
+            <Mark size={36} />
           </span>
-          <TraceText weight={104} signalFrom={5} className={`text-[21px] leading-none text-ink ${facts}`}>
+          <TraceText weight={84} signalFrom={5} className={`text-[19px] leading-none text-ink ${facts}`}>
             NEXUSHUB
           </TraceText>
         </Link>
@@ -235,13 +235,13 @@ function Rail({
                     />
                   )}
                   <span
-                    className={`absolute left-0 h-[26px] rounded-r-[2px] transition-[width,background-color] duration-200 ${
-                      active ? "w-[36px] bg-gold" : "w-[30px] bg-gold-deep group-hover:w-[34px] group-hover:bg-gold"
+                    className={`absolute left-0 h-[22px] rounded-r-[1px] transition-[width] duration-200 ${
+                      active ? "w-[34px] [background:var(--metal)]" : "w-[29px] [background:var(--metal-rest)] group-hover:w-[33px] group-hover:[background:var(--metal)]"
                     }`}
                     aria-hidden
                   />
                   <span
-                    className={`relative ml-[36px] grid w-[74px] shrink-0 justify-items-center gap-1 text-[12.5px] font-semibold leading-none transition-colors ${
+                    className={`relative ml-[36px] grid w-[74px] shrink-0 justify-items-center gap-1 text-[12.5px] font-medium leading-none transition-colors ${
                       active ? "text-signal-ink" : "text-ink-2 group-hover:text-ink"
                     }`}
                   >
@@ -318,7 +318,7 @@ function TabBar({ pathname, moreOpen, onMore }: { pathname: string; moreOpen: bo
   const slot = "relative flex h-[var(--tabbar-h)] w-full flex-col items-center gap-1 pt-2.5 text-[12.5px] max-[359px]:text-[11.5px] font-semibold leading-none transition-transform active:scale-95";
   /** The contact runs off the bottom of the screen, under the home indicator */
   const contact = (on: boolean) => (
-    <span className={`absolute -bottom-10 top-[54px] w-9 rounded-t-[2px] transition-colors ${on ? "bg-gold" : "bg-gold-deep"}`} aria-hidden />
+    <span className={`absolute -bottom-10 top-[54px] w-9 rounded-t-[1px] ${on ? "[background:var(--metal)]" : "[background:var(--metal-rest)]"}`} aria-hidden />
   );
   return (
     <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 overflow-hidden border-t border-line-strong bg-surface-1 pb-[var(--safe-bottom)] md:hidden">
@@ -374,7 +374,7 @@ function MoreSheet({
         role="dialog"
         aria-modal="true"
         aria-label="All destinations"
-        className="material absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto px-5 pb-[calc(var(--safe-bottom)+16px)] [--cut:20px] cut"
+        className="material absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto px-5 pb-[calc(var(--safe-bottom)+16px)] [--cut:12px] cut"
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%", transition: { duration: 0.24, ease: EASE_DRAWER } }}
@@ -390,7 +390,7 @@ function MoreSheet({
           <span className="h-1 w-10 rounded-full bg-line-strong" />
         </div>
         <div className="flex items-center justify-between pb-3">
-          <TraceText className="text-[22px] text-ink">{name.length > 16 ? "MENU" : name}</TraceText>
+          <span className="head truncate text-[19px] text-ink">{name}</span>
           <button type="button" onClick={onClose} className="btn btn-ghost btn-icon -mr-2" aria-label="Close menu">
             <X />
           </button>

@@ -78,7 +78,7 @@ function Overview() {
           >
             <SectionVisual id={s.id} />
             <div className="p-5">
-              <h2 className="font-trace text-[23px] leading-tight text-ink">{s.title}</h2>
+              <h2 className="head text-[19px] leading-tight text-ink">{s.title}</h2>
               <p className="mt-1.5 text-ink-2">{s.summary}</p>
             </div>
           </StoryLink>

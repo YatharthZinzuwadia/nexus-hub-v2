@@ -60,13 +60,13 @@ export default function SplashScreen({ onComplete }: { onComplete: () => void })
         ))}
       </svg>
       <div className="relative z-20 grid h-[168px] w-[168px] place-items-center">
-        <span className="cut absolute inset-0 bg-signal-fill [--cut:28px]" aria-hidden />
-        <svg viewBox="0 0 40 24" width="92" className="relative" fill="none" stroke="var(--signal-ink)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <span className="cut absolute inset-0 bg-signal-fill [--cut:16px]" aria-hidden />
+        <svg viewBox="0 0 40 24" width="92" className="relative" fill="none" stroke="var(--signal-ink)" strokeWidth="2.4" strokeLinecap="butt" strokeLinejoin="miter" aria-hidden>
           <path d="m9 5 7 7-7 7M20 19h11" />
         </svg>
       </div>
       <div className="cut absolute inset-x-0 bottom-[max(9dvh,40px)] z-20 mx-auto w-fit max-w-[calc(100%-32px)] border border-line-strong bg-surface-0 px-8 py-5 text-center">
-        <h1 className="text-[clamp(2rem,1.4rem+2.4vw,3rem)] leading-tight text-ink">
+        <h1 className="text-[clamp(1.625rem,1.2rem+1.6vw,2.25rem)] leading-tight text-ink">
           <TraceText draw signalFrom={5} spread={700}>
             NEXUSHUB
           </TraceText>

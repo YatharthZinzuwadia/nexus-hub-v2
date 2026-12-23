@@ -157,7 +157,7 @@ export default function TaskManager(_props: TaskManagerProps) {
               onClick={() => setPriorityFilter((f) => (f === "focus" ? "all" : "focus"))}
               title="Show only late, urgent and high-priority tasks"
             >
-              <span className="pad !h-3.5 !w-3.5 !border-2" data-filled={priorityFilter === "focus"} /> Focus
+              <span className="pad !h-3.5 !w-3.5" data-filled={priorityFilter === "focus"} /> Focus
             </button>
             <button type="button" className="btn btn-primary" onClick={() => setModal({ mode: "create", task: null })}>
               <Plus /> New task
@@ -221,7 +221,7 @@ export default function TaskManager(_props: TaskManagerProps) {
 
                 <header className="relative mb-4 flex h-10 items-center">
                   <span className={`pad transition-colors ${isDrop ? "" : "!border-ink-3"}`} data-filled={isDrop} aria-hidden />
-                  <h2 id={`col-${col.id}`} className="ml-2.5 bg-surface-0 px-2 font-trace text-[21px] leading-none text-ink">
+                  <h2 id={`col-${col.id}`} className="ml-2.5 bg-surface-0 px-2 head text-[18px] leading-none text-ink">
                     {col.label} {!isLoading && <span className="text-ink-3">{items.length}</span>}
                   </h2>
                   <button

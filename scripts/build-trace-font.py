@@ -3,7 +3,7 @@ Builds the NexusHub Trace typeface from lib/type/trace-glyphs.json.
 
 Every glyph is a set of centre lines that only run at 0, 45 and 90 degrees,
 the way copper is routed on a board. This script strokes those lines with
-round ends (one stroke width per weight) and writes WOFF2 files. The same
+square ends and mitred corners (one stroke width per weight) and writes WOFF2 files. The same
 JSON feeds <TraceText>, which draws the letters on as live strokes.
 
 Run:  pip install fonttools brotli shapely && python scripts/build-trace-font.py
@@ -14,14 +14,14 @@ from pathlib import Path
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parent.parent
 GLYPHS = json.loads((ROOT / "lib/type/trace-glyphs.json").read_text())
 OUT = ROOT / "public/fonts"
-WEIGHTS = {"Light": (300, 54), "Regular": (400, 76), "Bold": (700, 118)}
+WEIGHTS = {"Light": (300, 44), "Regular": (400, 62), "Bold": (700, 92)}
 SIDE = 46  # white space between a glyph's edge and its advance
 
 
@@ -34,7 +34,9 @@ def outline(lines, stroke):
         pts = [(x + SIDE + half, y * k + half) for x, y in line]
         dot = all(p == pts[0] for p in pts)
         # Dots are a touch bigger than the stroke so they hold their own
-        parts.append(Point(pts[0]).buffer(half * 1.2, quad_segs=6) if dot else LineString(pts).buffer(half, quad_segs=4))
+        x, y = pts[0]
+        r = half * 1.2
+        parts.append(box(x - r, y - r, x + r, y + r) if dot else LineString(pts).buffer(half, cap_style="flat", join_style="mitre", mitre_limit=3))
     shape = unary_union(parts).simplify(0.4)
     return shape.geoms if shape.geom_type == "MultiPolygon" else [shape]
 

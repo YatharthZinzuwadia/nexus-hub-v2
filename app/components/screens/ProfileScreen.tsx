@@ -398,7 +398,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
                 <ul className="flex flex-wrap gap-x-6 gap-y-2.5">
                   {draft.skills.map((skill) => (
                     <li key={skill} className="flex items-center gap-2.5 text-ink">
-                      <span className="h-3 w-3 bg-gold" aria-hidden />
+                      <span className="h-3 w-2 [background:var(--metal)]" aria-hidden />
                       {skill}
                     </li>
                   ))}
@@ -417,7 +417,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
                 <ol className="border-l-2 border-line-strong">
                   {activityQuery.data.map((a, i) => (
                     <li key={i} className="relative flex items-baseline justify-between gap-4 py-2 pl-6">
-                      <span className="absolute -left-[7px] top-[15px] h-3 w-3 rounded-full border-[3px] border-gold bg-surface-0" aria-hidden />
+                      <span className="absolute -left-[7px] top-[15px] h-3 w-3 rounded-full border-[1.75px] border-gold bg-surface-0" aria-hidden />
                       <p className="min-w-0 truncate text-ink">
                         {a.action} <span className="text-ink-2">{a.repo}</span>
                       </p>
@@ -456,7 +456,7 @@ function Field({ label, id, children }: { label: string; id: string; children: R
 function Part({ title, id, children }: { title: string; id: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} data-build>
-      <h2 id={id} className="mb-3 font-trace text-[23px] leading-tight text-ink">
+      <h2 id={id} className="mb-3 head text-[19px] leading-tight text-ink">
         {title}
       </h2>
       {children}
