@@ -22,15 +22,15 @@ import { X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { useUIStore } from "@/lib/store/ui-store";
-import { useAgentStore } from "@/lib/agent/store";
+import { useAutomations, useLiveWorkspace } from "@/lib/automation/hooks";
 import { formatSize, useWorkspace } from "@/lib/board/useWorkspace";
-import { useIsClient } from "@/hooks/useMediaQuery";
 import { useSpotlight } from "@/hooks/useSpotlight";
 import { useAgentBuild } from "../effects/AgentBuild";
 import { useGoKeys } from "@/hooks/useGoKeys";
 import { NAV_TARGETS } from "@/lib/agent/command";
 import { createClient } from "@/lib/supabase/client";
 import CommandBar from "../agent/CommandBar";
+import { InboxButton } from "../automation/Inbox";
 import BoardField from "../board/BoardField";
 import TitleTrace from "../board/TitleTrace";
 import { EASE_DRAWER, useFocusTrap } from "../ui/kit";
@@ -110,6 +110,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   useSpotlight();
   useAgentBuild(pathname);
   useGoKeys(router.push);
+  useLiveWorkspace();
   const name =
     (user?.user_metadata?.name as string | undefined) ||
     (user?.is_anonymous ? "Guest" : user?.email?.split("@")[0]) ||
@@ -131,7 +132,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           <Link href="/dashboard" aria-label="NexusHub home" className="flex h-11 items-center">
             <Logo size={30} />
           </Link>
-          <button type="button" className="ml-auto grid h-11 w-11 place-items-center text-ink" onClick={() => openCommand()} aria-label="Search or run a command">
+          <InboxButton className="ml-auto grid h-11 w-11 place-items-center text-ink" />
+          <button type="button" className="grid h-11 w-11 place-items-center text-ink" onClick={() => openCommand()} aria-label="Search or run a command">
             <SearchIcon width={22} height={22} />
           </button>
         </header>
@@ -225,7 +227,7 @@ function Rail({
                   aria-current={active ? "page" : undefined}
                   aria-label={item.label}
                   data-rail-active={active || undefined}
-                  className="group relative flex h-[58px] w-full items-center -outline-offset-4"
+                  className="group relative flex h-[58px] w-full items-center -outline-offset-4 [@media(max-height:820px)]:h-[52px]"
                 >
                   {active && (
                     <motion.span
@@ -262,6 +264,9 @@ function Rail({
         </nav>
 
         <div className="shrink-0 pb-2.5 pl-[var(--rail-inset)]">
+          <InboxButton className="group flex h-11 w-full items-center text-ink-2 -outline-offset-4 hover:text-ink" iconClassName="grid w-[88px] shrink-0 place-items-center">
+            <span className={`text-[14.5px] ${facts}`}>Inbox</span>
+          </InboxButton>
           <button type="button" onClick={() => openCommand()} className="group flex h-11 w-full items-center text-ink-2 -outline-offset-4 hover:text-ink" aria-label="Search or run a command (⌘K)">
             <span className="grid w-[88px] shrink-0 place-items-center">
               <SearchIcon width={21} height={21} />
@@ -293,17 +298,15 @@ function useNavDetails(open: boolean): Record<string, string> {
   const [opened, setOpened] = useState(false);
   if (open && !opened) setOpened(true);
   const { open: tasks, overdue, activeProjects, storage, loading, storageLoading } = useWorkspace(opened);
-  const running = useAgentStore((s) => s.runs.filter((r) => r.status === "running" || r.status === "applying").length);
-  const waiting = useAgentStore((s) => s.runs.filter((r) => r.status === "awaiting-approval").length);
-  // Runs live in localStorage, so they wait for hydration to avoid a mismatch
-  const isClient = useIsClient();
+  const { automations, waiting, loading: automationsLoading } = useAutomations(opened);
+  const switchedOn = automations.filter((a) => a.is_active).length;
   return {
     "/dashboard": "Every screen",
     "/files": storageLoading ? "" : `${formatSize(storage)} used`,
     "/copilot": "Ask a question",
     "/projects": loading ? "" : `${activeProjects.length} active`,
     "/tasks": loading ? "" : overdue.length ? `${overdue.length} overdue` : `${tasks.length} open`,
-    "/agents": !isClient ? "" : waiting ? `${waiting} to approve` : running ? `${running} running` : "Idle",
+    "/agents": automationsLoading ? "" : waiting.length ? `${waiting.length} to approve` : switchedOn ? `${switchedOn} on` : "None yet",
     "/profile": "Your card",
     "/design": "Components",
   };

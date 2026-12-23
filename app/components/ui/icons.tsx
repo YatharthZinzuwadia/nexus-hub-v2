@@ -44,6 +44,8 @@ export const ProfileIcon = icon("M10 3h4l3 3v3l-3 3h-4L7 9V6ZM4 21v-2l4-4h8l4 4v
 /** A pencil */
 export const DesignIcon = icon("M4 20v-4L16 4l4 4L8 20ZM13 7l4 4", "DesignIcon");
 export const SearchIcon = icon("M8 3h5l4 4v5l-4 4H8l-4-4V7ZM15 14l6 6", "SearchIcon");
+/** A bell, cut on the grid */
+export const InboxIcon = icon("M6 17V9l4-4h4l4 4v8M3 17h18M10 20h4M12 5V2", "InboxIcon");
 export const SignOutIcon = icon("M10 4H4v16h6M15 8l4 4-4 4M19 12H9", "SignOutIcon");
 export const MoreIcon = icon("M4 5h6v6H4ZM14 5h6v6h-6ZM4 15h6v4H4ZM14 15h6v4h-6Z", "MoreIcon");
 export const AnalyticsIcon = icon("M3 20h18M6 20v-6M12 20V5M18 20V10", "AnalyticsIcon");

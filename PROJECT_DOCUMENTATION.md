@@ -115,11 +115,15 @@ A agents, C co-pilot, U profile, S design; `hooks/useGoKeys.ts`). The shortcuts 
 expanded rail and the ⌘K bar, which never dead-ends: "go" or part of a screen name lists jumps.
 Dashboard stat tiles link to their screens.
 
-**Agents (agentic workflow).** `lib/agent/workflows.ts` defines deterministic agents (Triage my
-board, Plan my week, Audit my projects, Storage report). Each runs read steps against `lib/api`,
-reports findings and proposes changes; nothing is written until the user approves on the Agents
-screen. Runs persist in `lib/agent/store.ts` (zustand + localStorage). The ⌘K / Ctrl+K / `/`
-command bar (`app/components/agent/CommandBar.tsx`) parses intents such as
+**Automation.** The engine is SQL: `supabase/migrations/20261223000001_automation_engine.sql`.
+Row triggers, a pg_cron clock and the webhook route all end in `automation.execute`, which writes
+`automation_changes` first and applies them second; approval, history and undo read those rows.
+The screen (`AgentsScreen.tsx`, parts in `app/components/automation/`) only shows and steers it.
+`lib/automation/catalog.ts` lists what the editor offers: a new check or step goes there and in the
+SQL, which validates every save. The four agents are deterministic SQL functions. An automation is
+always drawn by `Circuit.tsx`: chip, pads, chips. The red plate holds what waits for an answer, or
+in the editor the sentence the rule reads as. The ⌘K / Ctrl+K / `/` command bar
+(`app/components/agent/CommandBar.tsx`) runs agents and automations and parses intents such as
 `new task Fix login !high #auth due fri`, `run triage`, `go files` and `theme light`.
 
 **Guest mode.** "Explore as guest" (`lib/guest.ts`) signs in with Supabase anonymous auth and

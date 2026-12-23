@@ -16,7 +16,7 @@ import { Pause, Play } from "lucide-react";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { useThemeStore } from "@/lib/store/theme-store";
 import { useUIStore } from "@/lib/store/ui-store";
-import { useAgentStore } from "@/lib/agent/store";
+import { useAutomations } from "@/lib/automation/hooks";
 import { formatSize, isOverdue, useWorkspace } from "@/lib/board/useWorkspace";
 import { dueText, nextUp, useMoveTask } from "@/lib/board/tasks";
 import type { BoardModule, SceneInset } from "../3d/MotherboardScene";
@@ -54,7 +54,8 @@ const INSET_PHONE: SceneInset = { top: 34, right: 0, bottom: 0, left: 0 };
 export default function MainDashboard({ onNavigate }: MainDashboardProps) {
   const user = useAuthStore((s) => s.user);
   const isClient = useIsClient();
-  const running = useAgentStore((s) => s.runs.filter((r) => r.status === "running" || r.status === "applying").length);
+  const { automations, waiting } = useAutomations();
+  const switchedOn = automations.filter((a) => a.is_active).length;
   const phone = usePhone();
   const wide = useMediaQuery("(min-width: 1180px)");
   const [hovered, setHovered] = useState<string | null>(null);
@@ -72,12 +73,12 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
       projects: { value: loading ? undefined : `${activeProjects.length} active` },
       tasks: { value: loading ? undefined : overdue.length ? `${overdue.length} overdue` : `${open.length} open`, alert: overdue.length > 0 },
       analytics: { value: loading ? undefined : `${tasks.length - open.length} done` },
-      automation: { value: running ? `${running} running` : "Idle", status: running ? "processing" : "online" },
+      automation: { value: waiting.length ? `${waiting.length} to approve` : switchedOn ? `${switchedOn} on` : "Set one up", status: switchedOn ? "processing" : "online" },
       calendar: { value: loading ? undefined : `${dueSoon} coming up` },
       config: { value: "Board colour" },
     };
     return BASE_MODULES.map((m) => ({ ...m, ...values[m.id] }));
-  }, [open, overdue, activeProjects, tasks, storage, running, loading, storageLoading]);
+  }, [open, overdue, activeProjects, tasks, storage, waiting.length, switchedOn, loading, storageLoading]);
 
   const name =
     (user?.user_metadata?.name as string | undefined)?.split(" ")[0] ||

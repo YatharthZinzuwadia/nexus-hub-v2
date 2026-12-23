@@ -94,10 +94,13 @@ export async function uploadFile(
 
   // 1. Storage Path: {userId}/{timestamp}-{filename}
   const fileExt = file.name.split(".").pop();
-  const storagePath = `${userId}/${Date.now()}-${file.name}`;
+  // Storage refuses accents, emoji and brackets in a path, so the path gets a
+  // plain version. The real name is kept in the database.
+  const safeName = file.name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\w.-]+/g, "-").slice(-120);
+  const storagePath = `${userId}/${Date.now()}-${safeName}`;
 
   // 2. Upload to 'files' bucket
-  const { data: uploadData, error: uploadError } = await supabase.storage
+  const { error: uploadError } = await supabase.storage
     .from("files")
     .upload(storagePath, file);
 
@@ -218,9 +221,9 @@ export async function updateFile(
  * GET STORAGE QUOTA
  * Fetches the current storage usage and limit for a user
  *
- * 1. We're selecting from 'storage_quotas' (the table we found in the DB)
- * 2. We filter by 'user_id' so we only get our own data
- * 3. .single() is used because each user only has ONE quota record
+ * There is no row until the first upload, so a missing one means nothing is
+ * stored yet. A failed read is thrown: answering 0 would tell people their
+ * files are gone.
  */
 export async function getStorageQuota(userId: string) {
   const supabase = createClient();
@@ -229,16 +232,10 @@ export async function getStorageQuota(userId: string) {
     .from("storage_quotas")
     .select("used_bytes, quota_bytes")
     .eq("user_id", userId)
-    .single();
+    .maybeSingle();
 
-  if (error) {
-    // PGRST116 is "no row". Anything else is a failed read, which the query
-    // retries; answering 0 would tell the user their files are gone.
-    if (error.code !== "PGRST116") throw error;
-    // Note: If a user hasn't uploaded anything yet, the record might not exist.
-    // We return a default of 0 used and 1GB limit (1073741824 bytes).
-    return { used_bytes: 0, quota_bytes: 1073741824 };
-  }
+  if (error) throw error;
 
-  return data;
+  // 1073741824 bytes = the 1 GB everyone starts with
+  return data ?? { used_bytes: 0, quota_bytes: 1073741824 };
 }

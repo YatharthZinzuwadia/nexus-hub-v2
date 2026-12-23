@@ -122,6 +122,14 @@ export const getRecentActivity = async (
         action = "Updated project";
         repo = event.metadata?.title || "Project";
         break;
+      case "project_deleted":
+        action = "Deleted project";
+        repo = event.metadata?.title || "Project";
+        break;
+      case "task_created":
+        action = "Added task";
+        repo = event.metadata?.title || "Task";
+        break;
       case "task_completed":
         action = "Completed task";
         repo = event.metadata?.title || "Task";

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { StepRow } from "@/app/components/screens/AgentsScreen";
-import type { StepStatus } from "@/lib/agent/workflows";
+import { StepRow } from "@/app/components/automation/StepRow";
+import type { StepStatus } from "@/lib/automation/types";
 
 interface TimelineArgs {
   status: StepStatus;
@@ -18,25 +18,23 @@ const meta: Meta<TimelineArgs> = {
   },
   parameters: {
     layout: "centered",
-    source: { name: "StepRow", from: "@/app/components/screens/AgentsScreen" },
+    source: { name: "StepRow", from: "@/app/components/automation/StepRow" },
     code: ({ status }: Record<string, unknown>) =>
-      `<StepRow\n  step={{ id: "deadlines", label: "Check due dates", tool: "analyze.deadlines", status: "${String(status)}" }}\n  last={false}\n/>`,
+      `<StepRow\n  step={{ label: "Check due dates", status: "${String(status)}" }}\n  last={false}\n/>`,
     docs: { description: { component: "Work in progress, one row per step. A pulse runs down the line from the step that's active." } },
   },
   render: ({ status }) => (
     <ol className="w-80 max-w-full">
-      <StepRow step={{ id: "a", label: "Read every task on the board", tool: "tasks.list", status: "done", detail: "24 tasks", ms: 212 }} last={false} />
+      <StepRow step={{ label: "Read every task on the board", status: "done", detail: "24 tasks" }} last={false} />
       <StepRow
         step={{
-          id: "b",
           label: "Check due dates against today",
-          tool: "analyze.deadlines",
           status,
           detail: status === "done" ? "3 overdue" : status === "failed" ? "couldn't read the board" : undefined,
         }}
         last={false}
       />
-      <StepRow step={{ id: "c", label: "Draft fixes for review", tool: "plan.actions", status: "pending" }} last />
+      <StepRow step={{ label: "Draft fixes for review", status: "pending" }} last />
     </ol>
   ),
 };

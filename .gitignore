@@ -47,3 +47,7 @@ lib/supabase/.temp
 
 # storybook
 /storybook-static
+
+# Supabase CLI
+supabase/.temp
+supabase/.branches

@@ -17,7 +17,8 @@ URL : https://nexus-hub-rho.vercel.app/
 - 🔐 **Authentication** - Supabase Auth (email/password + OAuth ready)
 - 🗄️ **Database** - PostgreSQL with full CRUD operations
 - 📦 **File Storage** - Supabase Storage with CDN delivery
-- ⚡ **Real-time** - Live updates via Supabase subscriptions (coming soon)
+- ⚡ **Real-time** - Open screens follow the database as it changes
+- 🔁 **Automation** - When, If, Then rules and agents that run inside Postgres, with approval and undo
 - 🎨 **Three board colours** - Black, red and white solder masks
 - 🎭 **Heavy Animations** - Framer Motion powered interactions
 - 🛡️ **Route Protection** - Middleware-based auth guards
@@ -45,6 +46,22 @@ NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 ```
 
+4. Apply the migrations in `supabase/migrations/`, in order:
+
+```bash
+npx supabase link --project-ref your_project_ref
+npx supabase db push
+```
+
+5. For guest mode, switch on **Authentication › Sign In / Providers › Allow anonymous sign-ins**
+
+To work without a hosted project, run Supabase on your machine (needs Docker). It applies the
+migrations itself and prints the URL and anon key to put in `.env.local`:
+
+```bash
+yarn db:start
+```
+
 ### 3. Run Development Server
 
 ```bash
@@ -65,10 +82,11 @@ Open [http://localhost:3000](http://localhost:3000)
 ### Authentication & Database
 
 - **Supabase** - Backend as a Service
-  - **Auth ONLY** - Email/password authentication
-  - **PostgreSQL** - Database configured but NOT used
-  - **No RLS policies** - No data stored in Supabase
-  - **No server actions** - Pure client-side auth
+  - **Auth** - Email and password, plus anonymous guests
+  - **PostgreSQL** - All data, with row-level security on every table
+  - **Storage** - Files, avatars and project assets
+  - **Realtime** - Tasks, projects, automations, runs and messages
+  - **pg_cron and pg_net** - The automation clock and outgoing webhooks
 
 ### State Management
 
@@ -96,24 +114,17 @@ Open [http://localhost:3000](http://localhost:3000)
 ```
 nexus-hub-v2/
 ├── app/                      # Next.js App Router
-│   ├── login/               # Login page (Supabase auth)
-│   ├── signup/              # Signup page (Supabase auth)
-│   ├── dashboard/           # Protected dashboard
-│   ├── files/               # File manager (UI only)
-│   ├── copilot/             # AI assistant (UI only)
-│   ├── projects/            # Projects hub (UI only)
-│   ├── tasks/               # Task manager (UI only)
-│   ├── analytics/           # Analytics dashboard (UI only)
-│   ├── automation/          # Automation (placeholder)
-│   ├── calendar/            # Calendar (placeholder)
-│   ├── profile/             # User profile (UI only)
-│   ├── config/              # System config (UI only)
-│   ├── design/              # Design library
-│   ├── design-preview/      # The frame each example renders in
+│   ├── (workspace)/         # Every signed-in screen
+│   ├── api/hooks/[token]/   # Address other services call to set off an automation
+│   ├── login/, signup/      # Supabase auth
 │   ├── onboarding/          # Onboarding flow
+│   ├── design-preview/      # The frame each design library example renders in
+│   ├── components/          # UI, grouped by feature
 │   ├── layout.tsx           # Root layout with providers
 │   └── globals.css          # Global styles + themes
 ├── lib/
+│   ├── api/                 # Reads and writes, one file per table
+│   ├── automation/          # What the automation editor offers, and its queries
 │   ├── supabase/
 │   │   ├── client.ts        # Browser Supabase client
 │   │   └── server.ts        # Server Supabase client
@@ -125,7 +136,11 @@ nexus-hub-v2/
 │       └── theme-provider.tsx   # Theme application
 ├── stories/                 # Examples for /design and Storybook
 ├── .storybook/              # Storybook setup
-├── middleware.ts            # Route protection + session refresh
+├── supabase/
+│   ├── migrations/          # The database, in order
+│   ├── tests/               # Automation engine tests
+│   └── scripts/             # drop-everything.sql erases all data. Never part of a push
+├── proxy.ts                 # Route protection + session refresh
 └── .env.local              # Environment variables
 ```
 
@@ -173,7 +188,7 @@ const { theme, setTheme } = useThemeStore();
 setTheme("red"); // or 'dark', 'light', 'system'
 ```
 
-## 🛣️ Routes (18 Total)
+## 🛣️ Routes
 
 ### Public
 
@@ -188,57 +203,43 @@ setTheme("red"); // or 'dark', 'light', 'system'
 ### Protected (require authentication)
 
 - `/dashboard` - Main dashboard with motherboard visualization
-- `/files` - File manager (UI only, no upload)
-- `/copilot` - AI assistant (UI only, no real AI)
-- `/projects` - Projects hub (UI only, no data)
-- `/tasks` - Task manager with Kanban board (UI only, no persistence)
+- `/files` - Upload, folders, move, share links
+- `/copilot` - AI assistant (sample replies, no model connected yet)
+- `/projects` - Projects and their tasks
+- `/tasks` - Kanban board and notes
 - `/analytics` - Tasks finished each week, and where the open work sits
-- `/automation` - Automation hub (placeholder)
+- `/agents` - Automation (see [Automation](#-automation))
 - `/calendar` - Tasks by due date; drag one to move it
-- `/profile` - User profile (UI only)
+- `/profile` - User profile and recent activity
 - `/config` - Board colour, effect switches, account
 - `/design` - Design library (see [Design Library](#-design-library))
 
-## 📊 Backend Status Report
+## 🔁 Automation
 
-### ✅ IMPLEMENTED (Supabase Auth Only)
+An automation is **When** something happens, **If** these checks pass, **Then** do these steps.
 
-- **Authentication**: Email/password signup, login, logout
-- **Session Management**: Cookie-based sessions with middleware validation
-- **User State**: Synced to Zustand for UI reactivity
+- **When**: a schedule, a new task, a task changing stage, a new project, an upload, a webhook, or by hand
+- **Then**: change tasks and projects, add a task, send a message to the inbox, call a webhook, or run an agent
+- **Agents**: Triage my board, Plan my week, Audit my projects, Storage report. Plain SQL rules, no AI model
 
-### ❌ NOT IMPLEMENTED (Pure Frontend)
+Everything runs in the database (`supabase/migrations/20261223000001_automation_engine.sql`), so
+automations work with the site closed. Each change is written down before it is made, which is how
+"Ask me first", the history and Undo work.
 
-All modules are **UI-only** with **mock/hardcoded data**:
+**Incoming webhooks.** An automation set off by a webhook gets its own address. Send it JSON:
 
-| Module     | Status      | Data Source                      |
-| ---------- | ----------- | -------------------------------- |
-| Files      | UI only     | Hardcoded file list in component |
-| Co-Pilot   | UI only     | Mock AI responses                |
-| Projects   | UI only     | Hardcoded project cards          |
-| Tasks      | UI only     | Hardcoded tasks/notes in state   |
-| Analytics  | UI only     | Mock metrics and charts          |
-| Automation | Placeholder | Coming soon                      |
-| Calendar   | Placeholder | Coming soon                      |
-| Profile    | UI only     | No user data stored              |
-| Config     | UI only     | Settings not persisted           |
+```bash
+curl -X POST https://your-site/api/hooks/<token> \
+  -H "Content-Type: application/json" -d '{"title": "Server is down"}'
+```
 
-### 🗄️ Database Usage
+Steps can use the data: `{{payload.title}}`. GitHub's form-encoded webhooks work too. Anyone with
+the address can set it off, so treat it like a password.
 
-- **Supabase PostgreSQL**: Configured but **NOT USED**
-- **No tables created**
-- **No RLS policies**
-- **No server actions**
-- **No API routes**
-- **No data persistence** (except auth sessions in cookies)
+**Limits.** 50 automations per person, 200 runs and 60 outgoing calls an hour, 100 records per run.
+An automation that fails five times in a row switches itself off. Guests can't call webhooks.
 
-### 🔌 Backend Architecture
-
-- **100% Client-Side** (except auth)
-- **No server components** fetching data
-- **No database queries** outside auth
-- **No file uploads** to storage
-- **No real-time subscriptions**
+**Tests** run against the local database: `yarn db:start`, then `yarn db:test`.
 
 ## 📦 Scripts
 
@@ -247,6 +248,9 @@ yarn dev          # Start development server
 yarn build        # Build for production
 yarn start        # Start production server
 yarn lint         # Run ESLint
+yarn db:start     # Run Supabase locally (needs Docker)
+yarn db:stop      # Stop it
+yarn db:test      # Test the automation engine
 yarn storybook        # Open Storybook on port 6006
 yarn storybook:build  # Build Storybook to storybook-static/
 ```
@@ -296,17 +300,6 @@ Rules that keep both places in step:
 ### Other Platforms
 
 Ensure Node.js 18+ and set environment variables.
-
-## 🔮 Future Backend Integration
-
-To add real backend functionality:
-
-1. **Create Supabase Tables** for projects, tasks, files, etc.
-2. **Add RLS Policies** for row-level security
-3. **Replace Mock Data** with Supabase queries
-4. **Add Server Actions** for mutations
-5. **Enable Storage** for file uploads
-6. **Add Real-Time** subscriptions for live updates
 
 ## 📝 License
 

@@ -50,8 +50,6 @@ export type ResourceType =
   | "conversation"
   | "message";
 
-export type TriggerType = "time-based" | "event-based" | "webhook";
-export type ActionType = "email" | "webhook" | "status-change" | "notification";
 
 // ============================================================================
 // DATABASE ROW TYPES (as returned from database)
@@ -263,25 +261,6 @@ export interface AnalyticsEvent {
   created_at: string;
 }
 
-/**
- * Automation - Workflow automation rule
- */
-export interface Automation {
-  id: string;
-  user_id: string;
-  name: string;
-  description: string;
-  trigger_type: TriggerType;
-  trigger_config: Record<string, unknown>;
-  action_type: ActionType;
-  action_config: Record<string, unknown>;
-  is_active: boolean;
-  last_run_at: string | null;
-  next_run_at: string | null;
-  run_count: number;
-  created_at: string;
-  updated_at: string;
-}
 
 // ============================================================================
 // INSERT TYPES (for creating new records)
@@ -381,19 +360,6 @@ export type AnalyticsEventInsert = Omit<AnalyticsEvent, "id" | "created_at"> & {
   event_type: AnalyticsEventType; // Required
 };
 
-/**
- * Data required to create an automation
- */
-export type AutomationInsert = Omit<
-  Automation,
-  "id" | "created_at" | "updated_at" | "last_run_at" | "run_count"
-> & {
-  user_id: string; // Required
-  name: string; // Required
-  trigger_type: TriggerType; // Required
-  action_type: ActionType; // Required
-};
-
 // ============================================================================
 // UPDATE TYPES (for updating existing records)
 // ============================================================================
@@ -441,13 +407,6 @@ export type CopilotConversationUpdate = Partial<
     CopilotConversation,
     "id" | "user_id" | "created_at" | "updated_at" | "last_message_at"
   >
->;
-
-/**
- * Data allowed when updating an automation
- */
-export type AutomationUpdate = Partial<
-  Omit<Automation, "id" | "user_id" | "created_at" | "updated_at" | "run_count">
 >;
 
 // ============================================================================
