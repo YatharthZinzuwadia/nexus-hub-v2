@@ -12,7 +12,7 @@
 import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Pause, Play } from "lucide-react";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { useThemeStore } from "@/lib/store/theme-store";
 import { useUIStore } from "@/lib/store/ui-store";
@@ -61,6 +61,9 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
   const [hovered, setHovered] = useState<string | null>(null);
   const paused = !useThemeStore((s) => s.switches.drift);
   const flip = useThemeStore((s) => s.flip);
+  // Has the user turned or zoomed the board, and how often they asked for the start view
+  const [moved, setMoved] = useState(false);
+  const [home, setHome] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const { tasks, projects, open, overdue, activeProjects, storage, loading, storageLoading } = useWorkspace();
 
@@ -108,13 +111,15 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
       <section
         aria-label="System map"
         data-stage
-        className="relative -mx-[var(--gutter)] mt-3 h-[min(54dvh,460px)] sm:h-[58dvh] max-md:[mask-image:linear-gradient(transparent,#000_9%,#000_91%,transparent)] md:fixed md:inset-0 md:mx-0 md:mt-0 md:h-auto"
+        className="relative -mx-[var(--gutter)] mt-3 h-[min(54svh,460px)] sm:h-[58svh] max-md:[mask-image:linear-gradient(transparent,#000_9%,#000_91%,transparent)] md:fixed md:inset-0 md:mx-0 md:mt-0 md:h-auto"
       >
         <SceneBoundary>
           <MotherboardScene
             modules={modules}
             onNavigate={onNavigate}
             onDive={() => setLeaving(true)}
+            onMoved={setMoved}
+            home={home}
             hoveredModule={hovered}
             setHoveredModule={setHovered}
             compact={phone}
@@ -131,6 +136,16 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
         >
           {paused ? <Play /> : <Pause />}
         </button>
+        {moved && (
+          <button
+            type="button"
+            onClick={() => setHome((n) => n + 1)}
+            className={`btn btn-ghost btn-icon absolute bottom-2 right-16 md:bottom-5 md:left-[178px] md:right-auto ${overlay}`}
+            aria-label="Reset the view of the board"
+          >
+            <RotateCcw />
+          </button>
+        )}
         {/* Keyboard and screen-reader route to every module on the board */}
         <nav aria-label="System map modules" className="sr-only">
           <ul>
