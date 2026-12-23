@@ -18,7 +18,7 @@ const meta: Meta<typeof ParticleField> = {
     layout: "fullscreen",
     source: { name: "ParticleField", from: "@/app/components/effects/ParticleField" },
     docs: {
-      description: { component: "Behind the welcome and sign-in screens. It stops in a hidden tab and holds still under reduced motion." },
+      description: { component: "The particle background from the first version. It stops in a hidden tab and holds still under reduced motion." },
       story: { height: "420px" },
     } as object,
   },

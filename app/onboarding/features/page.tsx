@@ -9,7 +9,6 @@ export default function OnboardingFeaturesPage() {
   return (
     <OnboardingFeatures
       onNext={() => router.push("/onboarding/cta")}
-      onSkip={() => router.push("/login")}
     />
   );
 }

@@ -9,7 +9,6 @@ export default function OnboardingWelcomePage() {
   return (
     <OnboardingWelcome
       onNext={() => router.push("/onboarding/features")}
-      onSkip={() => router.push("/login")}
     />
   );
 }

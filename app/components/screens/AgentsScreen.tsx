@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * AGENTS — run, watch and approve agent workflows.
+ * AUTOMATION: run, watch and approve agent workflows.
  * Left: the agents and past runs. Right: the live run as a timeline of tool
  * calls, its findings, and the changes it proposes (nothing is written until
  * the user approves).
@@ -33,13 +33,14 @@ interface AgentsScreenProps {
   onNavigate: (screen: string) => void;
 }
 
+/** cls colours the word, dot the pad beside it. Gold waits for you, bright red went wrong. */
 const STATUS_COPY: Record<RunStatus, { label: string; cls: string; dot: string }> = {
-  running: { label: "Running", cls: "text-signal border-signal/30 bg-signal-soft", dot: "bg-signal animate-pulse" },
-  applying: { label: "Applying", cls: "text-signal border-signal/30 bg-signal-soft", dot: "bg-signal animate-pulse" },
-  "awaiting-approval": { label: "Needs your OK", cls: "text-[var(--warning)] border-[color-mix(in_oklch,var(--warning)_35%,transparent)] bg-[color-mix(in_oklch,var(--warning)_10%,transparent)]", dot: "bg-[var(--warning)]" },
-  done: { label: "Done", cls: "text-[var(--success)] border-[color-mix(in_oklch,var(--success)_35%,transparent)] bg-[color-mix(in_oklch,var(--success)_10%,transparent)]", dot: "bg-[var(--success)]" },
-  failed: { label: "Failed", cls: "text-signal border-signal/30 bg-signal-soft", dot: "bg-signal" },
-  discarded: { label: "Discarded", cls: "text-ink-3 border-line bg-surface-2", dot: "bg-ink-3" },
+  running: { label: "Running", cls: "text-ink", dot: "bg-gold animate-pulse" },
+  applying: { label: "Applying", cls: "text-ink", dot: "bg-gold animate-pulse" },
+  "awaiting-approval": { label: "Needs your OK", cls: "text-ink", dot: "bg-gold" },
+  done: { label: "Done", cls: "text-ink-2", dot: "bg-success" },
+  failed: { label: "Failed", cls: "text-signal", dot: "bg-signal" },
+  discarded: { label: "Discarded", cls: "text-ink-3", dot: "bg-ink-3" },
 };
 
 export default function AgentsScreen(props: AgentsScreenProps) {
@@ -78,7 +79,7 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
 
   return (
     <div className="page">
-      <PageHeader title="AUTOMATION" path="~/agents · they read, propose, and wait for your OK before writing" />
+      <PageHeader title="AUTOMATION" path="Agents read your workspace and suggest changes. Nothing is written until you say so." />
 
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
         {/* On phones a live run comes first; with no run, the agent list does. */}
@@ -91,8 +92,8 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
         </motion.section>
 
         <motion.div className={`${active ? "order-2" : "order-1"} space-y-4 lg:order-1 lg:col-span-5 xl:col-span-4`} {...enter(0.1)}>
-          <section aria-labelledby="agents-list" className="panel p-1.5">
-            <h2 id="agents-list" className="px-3 pb-1.5 pt-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
+          <section aria-labelledby="agents-list" className="panel p-2.5">
+            <h2 id="agents-list" className="px-3 pb-2 pt-3 font-trace text-[23px] leading-tight text-ink">
               Agents
             </h2>
             <ul>
@@ -101,10 +102,10 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
                 return (
                   <li key={w.id}>
                     <div className="flex items-center gap-3 rounded-[var(--radius-sm)] px-3 py-2.5 transition-colors hover:bg-surface-2">
-                      <w.icon className="h-4 w-4 shrink-0 text-signal" strokeWidth={1.75} aria-hidden />
+                      <w.icon className="h-5 w-5 shrink-0 text-ink-3" strokeWidth={1.75} aria-hidden />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-ink">{w.name}</p>
-                        <p className="truncate text-[13px] text-ink-3" title={w.blurb}>
+                        <p className="truncate font-semibold text-ink">{w.name}</p>
+                        <p className="line-clamp-2 text-[15px] leading-snug text-ink-2">
                           {w.blurb}
                         </p>
                       </div>
@@ -126,9 +127,9 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
           </section>
 
           {runs.length > 0 && (
-            <section aria-labelledby="history" className="panel p-1.5">
+            <section aria-labelledby="history" className="panel p-2.5">
               <div className="flex items-center justify-between px-3 pb-1 pt-2.5">
-                <h2 id="history" className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
+                <h2 id="history" className="font-trace text-[23px] leading-tight text-ink">
                   Recent runs
                 </h2>
                 <button type="button" className="btn btn-ghost btn-sm -my-1" onClick={clear} aria-label="Clear run history">
@@ -150,9 +151,9 @@ function AgentsInner({ onNavigate }: AgentsScreenProps) {
                         }`}
                       >
                         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${s.dot}`} aria-hidden />
-                        <span className="min-w-0 flex-1 truncate text-sm text-ink">{wf.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-ink">{wf.name}</span>
                         <span className="sr-only">{s.label}</span>
-                        <span className="shrink-0 font-mono text-[11px] text-ink-3">
+                        <span className="shrink-0 text-[15px] text-ink-3">
                           {relativeTime(new Date(r.startedAt).toISOString())}
                         </span>
                       </button>
@@ -184,20 +185,22 @@ function RunPanel({ run, userId, onNavigate }: { run: AgentRun; userId?: string;
   return (
     <div className="panel-raised overflow-hidden">
       {/* Header */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
-        <span className="grid h-9 w-9 place-items-center rounded-[var(--radius-sm)] bg-signal-soft text-signal">
-          <wf.icon className="h-4 w-4" />
-        </span>
+      <div className="plate flex flex-wrap items-center gap-4 px-5 py-4">
+        <wf.icon className="h-6 w-6 shrink-0" strokeWidth={1.75} aria-hidden />
         <div className="min-w-[10rem] flex-1">
-          <h2 className="truncate text-base font-semibold text-ink">{wf.name}</h2>
-          <p className="truncate font-mono text-[11px] text-ink-3">
-            {run.id} · {elapsed}
+          <h2 className="truncate font-trace text-[23px] leading-tight">{wf.name}</h2>
+          <p className="truncate text-[15px] text-plate-ink-2">
+            {elapsed}
           </p>
         </div>
         {/* Status + rerun wrap onto their own row on narrow screens */}
         <div className="flex items-center gap-2">
-          <span className={`chip whitespace-nowrap ${status.cls}`} role="status" aria-live="polite">
-            {(run.status === "running" || run.status === "applying") && <Loader2 className="h-3 w-3 animate-spin" />}
+          <span className="flex items-center gap-2.5 whitespace-nowrap font-semibold" role="status" aria-live="polite">
+            {run.status === "running" || run.status === "applying" ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <span className={`h-2.5 w-2.5 rounded-full ${status.dot}`} aria-hidden />
+            )}
             {status.label}
           </span>
           {done && userId && (
@@ -211,7 +214,7 @@ function RunPanel({ run, userId, onNavigate }: { run: AgentRun; userId?: string;
       <div className="grid gap-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         {/* Timeline of tool calls */}
         <div className="border-b border-line p-5 md:border-b-0 md:border-r">
-          <p className="eyebrow mb-4">Steps</p>
+          <h3 className="mb-4 font-semibold text-ink">Steps</h3>
           <ol className="relative">
             {run.steps.map((s, i) => (
               <StepRow key={s.id} step={s} last={i === run.steps.length - 1} />
@@ -234,18 +237,18 @@ function RunPanel({ run, userId, onNavigate }: { run: AgentRun; userId?: string;
           ) : (
             <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE_OUT }}>
               {run.error && (
-                <p className="mb-4 flex items-start gap-2 rounded-[var(--radius-sm)] border border-signal/30 bg-signal-soft p-3 text-sm text-ink">
+                <p className="mb-4 flex items-start gap-2 rounded-[var(--radius-sm)] border border-signal/30 bg-signal-soft p-3 text-ink">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-signal" /> {run.error}
                 </p>
               )}
-              {run.summary && <p className="text-[15px] leading-relaxed text-ink">{run.summary}</p>}
+              {run.summary && <p className="text-[17px] leading-relaxed text-ink">{run.summary}</p>}
 
               {run.metrics.length > 0 && (
-                <dl className="mt-4 grid grid-cols-3 gap-2">
+<dl className="mt-5 flex flex-wrap gap-x-9 gap-y-3">
                   {run.metrics.map((m) => (
-                    <div key={m.label} className="rounded-[var(--radius-sm)] border border-line bg-surface-2/60 p-3">
-                      <dt className="eyebrow truncate">{m.label}</dt>
-                      <dd className="mt-2 truncate font-mono text-xl text-ink">{m.value}</dd>
+                    <div key={m.label} className="flex flex-col-reverse">
+                      <dt className="text-[15px] text-ink-2">{m.label}</dt>
+                      <dd className="font-trace text-[28px] leading-tight text-ink">{m.value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -253,10 +256,10 @@ function RunPanel({ run, userId, onNavigate }: { run: AgentRun; userId?: string;
 
               {run.findings.length > 0 && (
                 <div className="mt-5">
-                  <p className="eyebrow mb-2">Findings</p>
+                  <h3 className="mb-2 font-semibold text-ink">Findings</h3>
                   <ul className="space-y-1.5">
                     {run.findings.map((f, i) => (
-                      <li key={i} className="flex items-start gap-2.5 text-sm">
+                      <li key={i} className="flex items-start gap-2.5">
                         <FindingIcon level={f.level} />
                         {f.href ? (
                           <Link href={f.href} className="min-w-0 text-ink-2 underline-offset-4 hover:text-ink hover:underline">
@@ -272,7 +275,7 @@ function RunPanel({ run, userId, onNavigate }: { run: AgentRun; userId?: string;
               )}
 
               {run.applied !== undefined && (
-                <p className="mt-5 flex items-center gap-2 text-sm text-ink">
+                <p className="mt-5 flex items-center gap-2 text-ink">
                   <ShieldCheck className="h-4 w-4 text-[var(--success)]" />
                   Applied {run.applied} change{run.applied === 1 ? "" : "s"}.
                   <button type="button" className="text-signal underline-offset-4 hover:underline" onClick={() => onNavigate("tasks")}>
@@ -293,27 +296,28 @@ function RunPanel({ run, userId, onNavigate }: { run: AgentRun; userId?: string;
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.3, ease: EASE_OUT }}
-            className="overflow-hidden border-t border-line bg-surface-0/50"
+            className="overflow-hidden border-t border-line bg-surface-0"
           >
             <fieldset className="p-5">
-              <legend className="eyebrow mb-3 flex items-center gap-2">
-                Proposed changes · {selected} of {run.actions.length} selected
+              <legend className="mb-3 font-semibold text-ink">
+                {selected} of {run.actions.length} changes selected
               </legend>
               <ul className="space-y-1.5">
                 {run.actions.map((a) => (
                   <li key={a.id}>
-                    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-sm)] border border-line bg-surface-1 p-3 transition-colors hover:border-line-strong has-[:checked]:border-signal/35">
+                    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-sm)] border border-line bg-surface-1 p-3 transition-colors hover:border-line-strong has-[:checked]:border-gold">
                       <input
                         type="checkbox"
                         checked={a.selected}
                         onChange={() => toggleAction(run.id, a.id)}
-                        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--signal)]"
+                        className="peer sr-only"
                       />
+                      <span className="pad mt-1 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold" data-filled={a.selected} aria-hidden />
                       <span className="min-w-0">
-                        <span className="block text-sm text-ink">{a.title}</span>
-                        <span className="block text-xs text-ink-3">{a.reason}</span>
+                        <span className="block font-semibold text-ink">{a.title}</span>
+                        <span className="block text-[15px] text-ink-2">{a.reason}</span>
                       </span>
-                      <span className="chip ml-auto shrink-0">{a.kind === "create_task" ? "new task" : "edit"}</span>
+                      <span className="chip ml-auto shrink-0">{a.kind === "create_task" ? "New task" : "Edit"}</span>
                     </label>
                   </li>
                 ))}
@@ -354,11 +358,10 @@ export function StepRow({ step, last }: { step: AgentStep; last: boolean }) {
         </span>
       )}
       <span className="relative mt-0.5 grid h-[19px] w-[19px] shrink-0 place-items-center">
-        {step.status === "running" && <span className="ping-soft absolute inset-0 rounded-full bg-signal/40" />}
-        <span
+                <span
           className={`grid h-[19px] w-[19px] place-items-center rounded-full border ${
             step.status === "done"
-              ? "border-transparent bg-[var(--success)] text-surface-0"
+              ? "border-gold bg-gold text-gold-ink"
               : step.status === "failed"
                 ? "border-transparent bg-signal text-signal-ink"
                 : step.status === "running"
@@ -376,12 +379,8 @@ export function StepRow({ step, last }: { step: AgentStep; last: boolean }) {
         </span>
       </span>
       <div className="min-w-0 flex-1">
-        <p className={`text-sm ${step.status === "pending" ? "text-ink-3" : "text-ink"}`}>{step.label}</p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 font-mono text-[11px] text-ink-3">
-          <span className="text-ink-2">{step.tool}</span>
-          {step.detail && <span>→ {step.detail}</span>}
-          {step.ms !== undefined && <span className="opacity-70">{step.ms}ms</span>}
-        </p>
+        <p className={`${step.status === "pending" ? "text-ink-3" : "text-ink"}`}>{step.label}</p>
+{step.detail && <p className="mt-0.5 text-[15px] text-ink-2">{step.detail}</p>}
       </div>
     </li>
   );
@@ -403,36 +402,30 @@ function useElapsed(run: AgentRun) {
   }, [live]);
   const end = live ? now : run.finishedAt ?? now;
   const s = Math.max(0, (end - run.startedAt) / 1000);
-  return live ? `${s.toFixed(1)}s elapsed` : `${s.toFixed(1)}s · ${relativeTime(new Date(run.startedAt).toISOString())}`;
+  return live ? `${s.toFixed(1)}s so far` : `${s.toFixed(1)}s, ${relativeTime(new Date(run.startedAt).toISOString())}`;
 }
 
 /* -------------------------------------------------------------------------- */
-/* Empty state: the loop every agent follows, as a small pulsing diagram       */
+/* Nothing running: the loop every agent follows, drawn as one trace           */
 /* -------------------------------------------------------------------------- */
 
 function HowItWorks() {
-  const steps = ["READ", "REASON", "PROPOSE", "YOU_APPROVE", "APPLY"];
+  const steps = ["Read", "Think", "Suggest", "You approve", "Write"];
   return (
-    <div className="panel-raised p-5 sm:p-8">
-      <h2 className="text-lg font-semibold text-ink sm:text-xl">Pick an agent to start a run.</h2>
-      <p className="mt-1.5 max-w-[52ch] text-sm text-ink-2">
-        Agents only read until you approve. Nothing is written without your OK.
-      </p>
-      {/* The loop every agent follows, with one pulse travelling along it */}
-      <ol className="relative mt-8 flex flex-col gap-3 font-mono text-[11px] tracking-[0.08em] sm:flex-row sm:items-center sm:gap-0">
-        <span aria-hidden className="absolute left-[3px] top-1 bottom-1 w-px overflow-hidden bg-line sm:inset-x-0 sm:top-1/2 sm:bottom-auto sm:h-px sm:w-auto">
-          <span className="absolute inset-x-0 top-0 h-1/4 bg-signal sm:hidden [animation:travel_3s_var(--ease-in-out)_infinite]" />
-          <span className="absolute inset-y-0 hidden w-1/5 bg-signal sm:block [animation:slide-x_3s_var(--ease-in-out)_infinite]" />
-        </span>
-        {steps.map((k, i) => (
-          <li key={k} className="relative flex items-center gap-3 sm:flex-1 sm:justify-center">
-            <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${i === 3 ? "bg-signal" : "bg-ink-3"} sm:hidden`} />
-            <span className={`relative bg-[var(--surface-1)] px-2 ${i === 3 ? "text-signal" : "text-ink-2"}`}>{k}</span>
+    <div className="panel p-6 sm:p-9">
+      <h2 className="font-trace text-[clamp(1.5rem,1.1rem+1.4vw,2.125rem)] leading-tight text-ink">Pick an agent to start</h2>
+      <p className="mt-2 max-w-[52ch] text-[17px] text-ink-2">Each one works the same way, and stops at the fourth step until you say yes.</p>
+      <ol className="relative mt-9 flex flex-col gap-5 sm:flex-row sm:gap-0">
+        <span className="absolute bottom-3 left-[7px] top-3 w-0.5 bg-line-strong sm:inset-x-[10%] sm:bottom-auto sm:top-[8px] sm:h-0.5 sm:w-auto" aria-hidden />
+        {steps.map((step, i) => (
+          <li key={step} className={`relative flex items-center gap-4 sm:flex-1 sm:flex-col sm:gap-3 ${i === 3 ? "font-semibold text-ink" : "text-ink-2"}`}>
+            <span className="pad" data-filled={i === 3} aria-hidden />
+            {step}
           </li>
         ))}
       </ol>
-      <p className="mt-8 text-sm text-ink-3">
-        Or press <span className="kbd">⌘K</span> and type “what’s overdue”.
+      <p className="mt-9 text-ink-2">
+        You can also press <span className="kbd">⌘K</span> and type “what’s overdue”.
       </p>
     </div>
   );

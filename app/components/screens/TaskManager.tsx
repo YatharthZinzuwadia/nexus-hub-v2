@@ -1,30 +1,26 @@
 "use client";
 
 /**
- * TASK BOARD — four columns, drag between them on desktop, swipe between them
- * on phones (scroll-snap). Shares the ["tasks", uid] query cache with the
- * dashboard and agents so every screen agrees on the numbers.
+ * TASK BOARD: four stages on one bus. Each column is a trace running down
+ * from its stage, and every task is tapped off it by a solder pad. The pad is
+ * the state: it fills as the task moves along, and pressing it finishes the
+ * task. Drag between columns on desktop, swipe between them on phones.
+ * Shares the ["tasks", uid] cache, so every screen agrees on the numbers.
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  ArrowRightLeft,
-  CheckSquare,
-  Clock,
-  Edit3,
-  MoreHorizontal,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { ArrowRightLeft, Edit3, MoreHorizontal, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/lib/store/auth-store";
-import { createTask, deleteTask, getTasks, updateTask, updateTaskStatus } from "@/lib/api/tasks";
-import type { Task, TaskPriority, TaskStatus } from "@/lib/types/database";
+import { createTask, deleteTask, getTasks, updateTask } from "@/lib/api/tasks";
+import { getProjects } from "@/lib/api/projects";
+import { dueText, PRIORITY_ORDER, useMoveTask } from "@/lib/board/tasks";
+import { isOverdue } from "@/lib/board/useWorkspace";
+import type { Task, TaskStatus } from "@/lib/types/database";
 import { TaskModal, type TaskFormData } from "../ui/TaskModal";
-import { ConfirmDialog, EmptyState, Menu, PageHeader, PRIORITY_STYLE, StatTile } from "../ui/kit";
+import { ConfirmDialog, EmptyState, Menu, PageHeader } from "../ui/kit";
+import { TasksIcon } from "../ui/icons";
 
 interface TaskManagerProps {
   onNavigate: (screen: string) => void;
@@ -37,14 +33,6 @@ const COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: "done", label: "Done" },
 ];
 
-const PRIORITY_ORDER: Record<TaskPriority, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
-
-const startOfToday = () => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
-};
-
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the route passes onNavigate to every screen
 export default function TaskManager(_props: TaskManagerProps) {
   const { user } = useAuthStore();
@@ -56,6 +44,13 @@ export default function TaskManager(_props: TaskManagerProps) {
     enabled: !!user,
   });
 
+  const { data: projects = [] } = useQuery({
+    queryKey: ["projects", user?.id],
+    queryFn: () => getProjects(user!.id),
+    enabled: !!user,
+  });
+  const moveTask = useMoveTask();
+
   const [query, setQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<"all" | "focus">("all");
   const [modal, setModal] = useState<{ mode: "create" | "edit"; task: Task | null; status?: TaskStatus } | null>(null);
@@ -66,9 +61,6 @@ export default function TaskManager(_props: TaskManagerProps) {
   const setTasks = (fn: (t: Task[]) => Task[]) => qc.setQueryData<Task[]>(key, (old = []) => fn(old));
 
   /* ---- derived ---------------------------------------------------------- */
-  const today = startOfToday();
-  const isOverdue = (t: Task) => t.status !== "done" && !!t.due_date && new Date(t.due_date) < today;
-
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return tasks.filter(
@@ -76,7 +68,6 @@ export default function TaskManager(_props: TaskManagerProps) {
         (!q || t.title.toLowerCase().includes(q) || t.tags.some((tag) => tag.includes(q))) &&
         (priorityFilter === "all" || t.priority === "urgent" || t.priority === "high" || isOverdue(t)),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks, query, priorityFilter]);
 
   const byStatus = useMemo(() => {
@@ -109,17 +100,21 @@ export default function TaskManager(_props: TaskManagerProps) {
     }
   };
 
-  const handleMove = async (task: Task, status: TaskStatus) => {
+  const bus = useRef<HTMLDivElement>(null);
+  const handleMove = (task: Task, status: TaskStatus) => {
     if (task.status === status) return;
-    // Optimistic: move first, roll back if the write fails
-    setTasks((t) => t.map((x) => (x.id === task.id ? { ...x, status } : x)));
-    try {
-      const updated = await updateTaskStatus(task.id, status);
-      setTasks((t) => t.map((x) => (x.id === task.id ? updated : x)));
-    } catch {
-      setTasks((t) => t.map((x) => (x.id === task.id ? task : x)));
-      toast.error("Couldn't move the task. Try again.");
-    }
+    // Current runs along the bus from the old stage to the new one
+    const at = (id: TaskStatus) => `${COLUMNS.findIndex((c) => c.id === id) * 25}%`;
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      bus.current?.animate(
+        [
+          { left: at(task.status), opacity: 1 },
+          { left: at(status), opacity: 1, offset: 0.85 },
+          { left: at(status), opacity: 0 },
+        ],
+        { duration: 620, easing: "cubic-bezier(0.77, 0, 0.175, 1)" },
+      );
+    void moveTask(task, status);
   };
 
   const handleDelete = async () => {
@@ -136,32 +131,33 @@ export default function TaskManager(_props: TaskManagerProps) {
     }
   };
 
+  const summary = isLoading
+    ? "Reading your tasks…"
+    : tasks.length === 0
+      ? "Nothing here yet."
+      : `${open.length} open, ${overdue.length ? `${overdue.length} late` : "none late"}, ${tasks.length - open.length} done.`;
+  const filtered = Boolean(query) || priorityFilter !== "all";
+
   return (
     <div className="page">
       <PageHeader
         title="TASK_MANAGER"
-        path="workflow_engine · drag cards between columns"
+        path={summary}
         actions={
           <>
-            <label className="relative block w-full sm:w-56">
+            <label className="relative block min-w-0 flex-1 md:w-56 md:flex-none">
               <span className="sr-only">Search tasks</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search or #tag"
-                className="field h-10 pl-9"
-              />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search or #tag" className="field pl-9" />
             </label>
             <button
               type="button"
-              className={`btn ${priorityFilter === "focus" ? "btn-primary" : "btn-secondary"}`}
+              className="btn btn-secondary"
               aria-pressed={priorityFilter === "focus"}
               onClick={() => setPriorityFilter((f) => (f === "focus" ? "all" : "focus"))}
-              title="Only high-priority and overdue tasks"
+              title="Show only late, urgent and high-priority tasks"
             >
-              <AlertTriangle /> Focus
+              <span className="pad !h-3.5 !w-3.5 !border-2" data-filled={priorityFilter === "focus"} /> Focus
             </button>
             <button type="button" className="btn btn-primary" onClick={() => setModal({ mode: "create", task: null })}>
               <Plus /> New task
@@ -170,16 +166,9 @@ export default function TaskManager(_props: TaskManagerProps) {
         }
       />
 
-      <section aria-label="Task numbers" className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <StatTile label="Total tasks" value={tasks.length} loading={isLoading} />
-        <StatTile label="In progress" value={byStatus["in-progress"].length} loading={isLoading} />
-        <StatTile label="Overdue" value={overdue.length} accent={overdue.length > 0} loading={isLoading} />
-        <StatTile label="Completed" value={tasks.length - open.length} loading={isLoading} />
-      </section>
-
       {!isLoading && tasks.length === 0 ? (
         <EmptyState
-          icon={CheckSquare}
+          icon={TasksIcon}
           title="No tasks yet"
           body="Add your first one here, or press ⌘K anywhere and type “new task Ship demo !high due fri”."
           action={
@@ -191,19 +180,24 @@ export default function TaskManager(_props: TaskManagerProps) {
       ) : (
         <div
           // Phones: one swipeable column at a time with the next one peeking in
-          className="-mx-[var(--gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-[var(--gutter)] px-[var(--gutter)] pb-2 no-scrollbar md:mx-0 md:grid md:snap-none md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 xl:grid-cols-4"
+          className="no-scrollbar -mx-[var(--gutter)] flex snap-x snap-mandatory overflow-x-auto scroll-px-[var(--gutter)] px-[var(--gutter)] pb-2 md:mx-0 md:grid md:snap-none md:grid-cols-2 md:gap-y-10 md:overflow-visible md:px-0 xl:relative xl:grid-cols-4"
         >
-          {COLUMNS.map((col) => {
+          {/* The pulse that runs along the bus when a task changes stage */}
+          <span
+            ref={bus}
+            className="pointer-events-none absolute left-0 top-[17px] z-10 hidden h-1.5 w-9 -translate-x-2 bg-gold opacity-0 xl:block"
+            aria-hidden
+          />
+          {COLUMNS.map((col, c) => {
             const items = byStatus[col.id];
             const isDrop = dropCol === col.id && dragId !== null;
+            const wire = isDrop ? "bg-gold" : "bg-line-strong";
             return (
               <section
                 key={col.id}
                 data-build
                 aria-labelledby={`col-${col.id}`}
-                className={`flex w-[min(86vw,360px)] shrink-0 snap-start flex-col rounded-[var(--radius-md)] border p-3 transition-colors md:w-auto ${
-                  isDrop ? "border-signal/50 bg-signal-soft" : "border-line bg-surface-1/60"
-                }`}
+                className="relative flex w-[min(86vw,360px)] shrink-0 snap-start flex-col pr-5 md:w-auto"
                 onDragOver={(e) => {
                   e.preventDefault();
                   setDropCol(col.id);
@@ -214,24 +208,25 @@ export default function TaskManager(_props: TaskManagerProps) {
                 onDrop={(e) => {
                   e.preventDefault();
                   const task = tasks.find((t) => t.id === dragId);
-                  if (task) void handleMove(task, col.id);
+                  if (task) handleMove(task, col.id);
                   setDragId(null);
                   setDropCol(null);
                 }}
               >
-                <header className="mb-3 flex items-center gap-2 px-1">
-                  <span
-                    className={`status-dot ${
-                      col.id === "done" ? "bg-success" : col.id === "review" ? "bg-[var(--warning)]" : col.id === "in-progress" ? "bg-signal" : "bg-ink-3"
-                    }`}
-                  />
-                  <h2 id={`col-${col.id}`} className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-ink">
-                    {col.label}
+                {/* The bus to the next stage, and this stage's own trace */}
+                {c < COLUMNS.length - 1 && (
+                  <span className={`absolute left-[9px] right-0 top-[19px] h-0.5 bg-line-strong ${c === 1 ? "md:max-xl:hidden" : ""}`} aria-hidden />
+                )}
+                <span className={`absolute bottom-3 left-[8px] top-5 w-0.5 transition-colors ${wire}`} aria-hidden />
+
+                <header className="relative mb-4 flex h-10 items-center">
+                  <span className={`pad transition-colors ${isDrop ? "" : "!border-ink-3"}`} data-filled={isDrop} aria-hidden />
+                  <h2 id={`col-${col.id}`} className="ml-2.5 bg-surface-0 px-2 font-trace text-[21px] leading-none text-ink">
+                    {col.label} <span className="text-ink-3">{items.length}</span>
                   </h2>
-                  <span className="font-mono text-xs text-ink-3">{items.length}</span>
                   <button
                     type="button"
-                    className="btn btn-ghost btn-icon btn-sm ml-auto"
+                    className="btn btn-ghost btn-icon btn-sm ml-auto bg-surface-0"
                     aria-label={`Add task to ${col.label}`}
                     onClick={() => setModal({ mode: "create", task: null, status: col.id })}
                   >
@@ -239,13 +234,14 @@ export default function TaskManager(_props: TaskManagerProps) {
                   </button>
                 </header>
 
-                <ul className="flex min-h-24 flex-1 flex-col gap-2">
+                <ul className="flex min-h-24 flex-1 flex-col gap-3 pb-6">
                   {isLoading
-                    ? [0, 1].map((i) => <li key={i} className="skeleton h-24" />)
+                    ? [0, 1].map((i) => <li key={i} className="skeleton ml-9 h-24" />)
                     : items.map((task) => (
                         <TaskCard
                           key={task.id}
                           task={task}
+                          project={projects.find((p) => p.id === task.project_id)?.title}
                           overdue={isOverdue(task)}
                           dragging={dragId === task.id}
                           onDragStart={() => setDragId(task.id)}
@@ -258,9 +254,9 @@ export default function TaskManager(_props: TaskManagerProps) {
                           onDelete={() => setConfirmDelete(task)}
                         />
                       ))}
-                  {!isLoading && items.length === 0 && (
-                    <li className="grid flex-1 place-items-center rounded-[var(--radius-sm)] border border-dashed border-line px-4 py-6 text-center text-xs text-ink-3">
-                      {query || priorityFilter !== "all" ? "Nothing matches" : "Drop a card here"}
+                  {!isLoading && (items.length === 0 || isDrop) && (
+                    <li className={`footprint ml-9 grid min-h-20 place-items-center bg-surface-0 px-4 text-center ${isDrop ? "border-gold text-ink" : "text-ink-3"}`}>
+                      {isDrop ? "Move here" : filtered ? "Nothing matches" : "Empty"}
                     </li>
                   )}
                 </ul>
@@ -277,13 +273,14 @@ export default function TaskManager(_props: TaskManagerProps) {
         onSave={handleSave}
         mode={modal?.mode ?? "create"}
         defaultStatus={modal?.status}
+        projects={projects}
       />
       <ConfirmDialog
         open={!!confirmDelete}
         title="Delete this task?"
         body={
           <>
-            <span className="text-ink">“{confirmDelete?.title}”</span> will be removed for good.
+            <span className="font-semibold text-ink">“{confirmDelete?.title}”</span> will be removed for good.
           </>
         }
         onConfirm={handleDelete}
@@ -295,8 +292,17 @@ export default function TaskManager(_props: TaskManagerProps) {
 
 /* -------------------------------------------------------------------------- */
 
+/** How full the pad is at each stage. Done is solid. */
+const PAD_FILL: Record<TaskStatus, string> = {
+  todo: "",
+  "in-progress": "linear-gradient(0deg, var(--pad) 38%, transparent 38%)",
+  review: "linear-gradient(0deg, var(--pad) 68%, transparent 68%)",
+  done: "",
+};
+
 export function TaskCard({
   task,
+  project,
   overdue,
   dragging,
   onDragStart,
@@ -306,6 +312,8 @@ export function TaskCard({
   onDelete,
 }: {
   task: Task;
+  /** Name of the project it belongs to */
+  project?: string;
   overdue: boolean;
   dragging: boolean;
   onDragStart: () => void;
@@ -314,9 +322,9 @@ export function TaskCard({
   onMove: (s: TaskStatus) => void;
   onDelete: () => void;
 }) {
-  const due = task.due_date
-    ? new Date(task.due_date).toLocaleDateString(undefined, { month: "short", day: "numeric" })
-    : null;
+  const done = task.status === "done";
+  const due = dueText(task);
+  const loud = !done && (task.priority === "urgent" || task.priority === "high");
 
   return (
     <li
@@ -326,46 +334,60 @@ export function TaskCard({
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      className={`spot group rounded-[var(--radius-sm)] border bg-[linear-gradient(180deg,var(--panel-top),transparent_60px),var(--surface-1)] shadow-[inset_0_1px_0_var(--panel-top)] transition-[border-color,opacity,transform] duration-150 hover:border-line-strong ${
-        dragging ? "scale-[0.98] opacity-40" : ""
-      } ${overdue ? "border-signal/35" : "border-line"} cursor-grab active:cursor-grabbing`}
+      className={`group relative flex cursor-grab transition-opacity duration-150 active:cursor-grabbing ${dragging ? "opacity-40" : ""}`}
     >
-      {/* Whole card opens the editor; the menu sits above it */}
-      <button type="button" onClick={onEdit} className="block w-full p-3 pr-11 text-left" aria-label={`Edit ${task.title}`}>
-        <span className={`block text-sm leading-snug ${task.status === "done" ? "text-ink-3 line-through decoration-line-strong" : "text-ink"}`}>
-          {task.title}
-        </span>
-        {task.description && <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-ink-3">{task.description}</span>}
-        <span className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className={`chip capitalize ${PRIORITY_STYLE[task.priority]}`}>{task.priority}</span>
-          {due && (
-            <span className={`chip ${overdue ? "border-signal/35 text-signal" : ""}`}>
-              <Clock className="h-3 w-3" /> {due}
-            </span>
-          )}
-          {task.tags.slice(0, 3).map((tag) => (
-            <span key={tag} className="chip border-transparent bg-transparent px-1 text-ink-3">
-              #{tag}
-            </span>
-          ))}
-        </span>
-      </button>
-      <div className="reveal-on-hover absolute right-1.5 top-1.5">
-        <Menu
-          label={`Actions for ${task.title}`}
-          trigger={<MoreHorizontal />}
-          items={[
-            { label: "Edit", icon: Edit3, onSelect: onEdit },
-            "divider",
-            ...COLUMNS.filter((c) => c.id !== task.status).map((c) => ({
-              label: `Move to ${c.label}`,
-              icon: ArrowRightLeft,
-              onSelect: () => onMove(c.id),
-            })),
-            "divider",
-            { label: "Delete", icon: Trash2, onSelect: onDelete, danger: true },
-          ]}
+      {/* The tap: a pad on the trace and a short lead into the card */}
+      <button
+        type="button"
+        onClick={() => onMove(done ? "todo" : "done")}
+        aria-pressed={done}
+        aria-label={`“${task.title}” done`}
+        title={done ? "Put it back on the board" : "Mark as done"}
+        className="relative -ml-3 flex w-12 shrink-0 items-start pl-3 pt-[15px]"
+      >
+        <span className="absolute left-[30px] right-0 top-[23px] h-0.5 bg-line-strong" aria-hidden />
+        <span
+          key={task.status}
+          className="pad relative solder-flash"
+          data-filled={done}
+          data-tone={overdue ? "signal" : done ? "dim" : undefined}
+          style={{ "--pad": overdue ? "var(--late)" : "var(--gold)", backgroundImage: PAD_FILL[task.status] } as React.CSSProperties}
         />
+      </button>
+
+      <div className="cut spot relative min-w-0 flex-1 border border-line bg-surface-1 transition-colors [--cut:9px] group-hover:border-line-strong">
+        {/* The whole card opens the editor; the menu sits above it */}
+        <button type="button" onClick={onEdit} className="block w-full py-3 pl-4 pr-11 text-left" aria-label={`Edit ${task.title}`}>
+          <span className={`block font-semibold leading-snug ${done ? "text-ink-3 line-through decoration-line-strong" : "text-ink"}`}>{task.title}</span>
+          {task.description && <span className="mt-1 line-clamp-2 block text-[15px] leading-snug text-ink-2">{task.description}</span>}
+          <span className="mt-1.5 flex flex-wrap gap-x-3 text-[14.5px] leading-relaxed text-ink-2">
+            {due && !done && <span className={overdue ? "font-semibold text-signal" : ""}>{due}</span>}
+            {loud && <span className={`capitalize ${task.priority === "urgent" ? "font-semibold text-signal" : "text-warning"}`}>{task.priority}</span>}
+            {project && <span>{project}</span>}
+            {task.tags.slice(0, 2).map((tag) => (
+              <span key={tag} className="text-ink-3">
+                #{tag}
+              </span>
+            ))}
+          </span>
+        </button>
+        <div className="reveal-on-hover absolute right-1.5 top-1.5 z-10">
+          <Menu
+            label={`Actions for ${task.title}`}
+            trigger={<MoreHorizontal />}
+            items={[
+              { label: "Edit", icon: Edit3, onSelect: onEdit },
+              "divider",
+              ...COLUMNS.filter((c) => c.id !== task.status).map((c) => ({
+                label: `Move to ${c.label}`,
+                icon: ArrowRightLeft,
+                onSelect: () => onMove(c.id),
+              })),
+              "divider",
+              { label: "Delete", icon: Trash2, onSelect: onDelete, danger: true },
+            ]}
+          />
+        </div>
       </div>
     </li>
   );

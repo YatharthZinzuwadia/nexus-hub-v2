@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * LIBRARY NAV — search plus the eight sections, one open at a time.
+ * LIBRARY NAV: search plus the eight sections, one open at a time.
  * Up and down move between links, Enter in the search opens the first match.
  */
 
@@ -53,8 +53,8 @@ export default function LibraryNav({ activeComponent, activeSection, onPick }: L
   };
 
   const itemClass = (active: boolean) =>
-    `flex min-h-9 items-center rounded-[var(--radius-sm)] px-3 text-[13.5px] transition-colors pointer-coarse:min-h-11 ${
-      active ? "bg-signal-soft font-medium text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink"
+    `flex min-h-9 items-center rounded-[var(--radius-sm)] px-3 text-[15px] transition-colors pointer-coarse:min-h-11 ${
+      active ? "bg-surface-3 font-semibold text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink"
     }`;
 
   return (
@@ -101,7 +101,7 @@ export default function LibraryNav({ activeComponent, activeSection, onPick }: L
                 data-item
                 aria-expanded={open}
                 onClick={() => setOpenSection(open ? null : s.id)}
-                className="flex min-h-9 w-full items-center gap-2 rounded-[var(--radius-sm)] px-3 text-left text-[13.5px] text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink pointer-coarse:min-h-11"
+                className="flex min-h-9 w-full items-center gap-2 rounded-[var(--radius-sm)] px-3 text-left text-[15px] text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink pointer-coarse:min-h-11"
               >
                 <span className="flex-1">{s.title}</span>
                 <ChevronRight
@@ -130,7 +130,7 @@ export default function LibraryNav({ activeComponent, activeSection, onPick }: L
           );
         })}
       </ul>
-      {sections.length === 0 && <p className="px-3 py-4 text-sm text-ink-2">Nothing called “{query.trim()}”. Try a shorter word.</p>}
+      {sections.length === 0 && <p className="px-3 py-4 text-[15px] text-ink-2">Nothing called “{query.trim()}”. Try a shorter word.</p>}
     </nav>
   );
 }

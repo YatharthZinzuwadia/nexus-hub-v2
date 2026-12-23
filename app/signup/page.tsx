@@ -1,14 +1,17 @@
 "use client";
 
 /**
- * SIGN UP — name, email, password (with a strength meter). On success the
+ * SIGN UP: name, email, password (with a strength meter). On success the
  * form is replaced by a "check your inbox" state instead of a timed redirect.
+ * Beside the form your profile card fills in as you type.
  */
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { BoardCard } from "../components/ui/BoardCard";
+import { ProfileIcon } from "../components/ui/icons";
 import AuthLayout from "../components/layout/AuthLayout";
 
 type Errors = Partial<Record<"name" | "email" | "password" | "form", string>>;
@@ -62,34 +65,35 @@ export default function SignupPage() {
 
   return (
     <AuthLayout
-      eyebrow="Create account"
-      title={
-        <>
-          Set up your <span className="text-signal">workspace</span>.
-        </>
+      title="Get your own board"
+      picture={
+        <BoardCard
+          name={form.name.trim() || "Your name"}
+          handle={form.name.trim().toLowerCase().replace(/\s+/g, "") || "you"}
+          skills={["Projects", "Tasks", "Files", "Calendar"]}
+          photo={
+            <span className="grid h-full w-full place-items-center">
+              {form.name.trim() ? form.name.trim()[0].toUpperCase() : <ProfileIcon width="55%" height="55%" />}
+            </span>
+          }
+        />
       }
-      lede="One place for the projects you show and the work behind them."
-      points={["Projects with repo and demo links", "A task board the agents keep tidy", "Files in Supabase storage, quota included"]}
     >
       {sentTo ? (
-        <div className="py-4 text-center" role="status">
-          <span className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full bg-signal-soft text-signal">
-            <MailCheck className="h-5 w-5" />
-          </span>
-          <h2 className="text-xl font-semibold text-ink">Check your inbox</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink-2">
-            We sent a confirmation link to <span className="text-ink">{sentTo}</span>. Open it, then sign in.
+        <div className="plate p-6" role="status">
+          <h2 className="font-trace text-[23px] leading-tight">Check your inbox</h2>
+          <p className="mt-2 break-words text-plate-ink-2">
+            We sent a link to <span className="font-semibold text-plate-ink">{sentTo}</span>. Open it, then sign in.
           </p>
           <Link href="/login" className="btn btn-primary btn-lg mt-6 w-full">
-            Go to sign in <ArrowRight />
+            Go to sign in
           </Link>
         </div>
       ) : (
         <>
-          <h2 className="text-xl font-semibold text-ink">Create your account</h2>
-          <p className="mt-1 text-sm text-ink-2">
+          <p className="text-ink-2">
             Already have one?{" "}
-            <Link href="/login" className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-signal">
+            <Link href="/login" className="font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-gold">
               Sign in
             </Link>
           </p>
@@ -113,7 +117,7 @@ export default function SignupPage() {
                   className="field"
                 />
                 {errors[k] && (
-                  <p id={`${k}-err`} className="mt-1.5 text-xs text-signal">
+                  <p id={`${k}-err`} className="mt-1.5 text-[15px] text-signal">
                     {errors[k]}
                   </p>
                 )}
@@ -151,25 +155,24 @@ export default function SignupPage() {
                   {[0, 1, 2, 3].map((i) => (
                     <span
                       key={i}
-                      className={`h-1 rounded-full transition-colors ${
-                        i < score ? (score <= 1 ? "bg-signal" : score === 2 ? "bg-[var(--warning)]" : "bg-[var(--success)]") : "bg-surface-3"
+                      className={`h-1.5 transition-colors ${
+                        i < score ? (score <= 1 ? "bg-signal" : "bg-gold") : "bg-surface-3"
                       }`}
                     />
                   ))}
                 </div>
-                <span className="w-16 text-right font-mono text-[11px] text-ink-3">
-                  {form.password ? STRENGTH_LABEL[score] : "8+ chars"}
+                <span className="text-right text-[15px] text-ink-2">
+                  {form.password ? STRENGTH_LABEL[score] : "8 characters or more"}
                 </span>
               </div>
-              {errors.password && <p className="mt-1.5 text-xs text-signal">{errors.password}</p>}
+              {errors.password && <p className="mt-1.5 text-[15px] text-signal">{errors.password}</p>}
             </div>
 
-            {errors.form && <p className="rounded-[var(--radius-sm)] border border-signal/30 bg-signal-soft p-3 text-sm text-ink">{errors.form}</p>}
+            {errors.form && <p className="rounded-[var(--radius-sm)] border border-signal/30 bg-signal-soft p-3 text-ink">{errors.form}</p>}
 
-            <button type="submit" disabled={loading} className="btn btn-primary btn-lg group w-full">
+            <button type="submit" disabled={loading} className="btn btn-primary btn-lg w-full">
               {loading && <Loader2 className="animate-spin" />}
               {loading ? "Creating account…" : "Create account"}
-              {!loading && <ArrowRight className="transition-transform group-hover:translate-x-0.5" />}
             </button>
           </form>
         </>

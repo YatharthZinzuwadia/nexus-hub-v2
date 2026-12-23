@@ -33,7 +33,7 @@ const meta: Meta<MenuArgs> = {
   render: ({ label, align, onSelect }) => (
     // A row to act on, as in the project and file lists
     <div className="panel flex w-80 max-w-full items-center justify-between py-2 pl-4 pr-2">
-      <span className="text-sm text-ink">Pulse</span>
+      <span className="text-[15px] text-ink">Pulse</span>
       <Menu
       label={label}
       align={align}

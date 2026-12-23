@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * FILES — a plain file browser over Supabase Storage. Folders nest, files can
- * be dropped anywhere on the page, and every action lives in one row menu
- * that is always visible on touch screens and appears on hover with a mouse.
+ * FILES: a file browser over Supabase Storage. The memory die on top shows
+ * what takes the space; below it folders nest, files can be dropped anywhere
+ * on the page, and every action lives in one menu that is always visible on
+ * touch screens and appears on hover with a mouse.
  */
 
 import { useCallback, useMemo, useRef, useState, type DragEvent } from "react";
@@ -47,6 +48,8 @@ import {
   uploadFile,
 } from "@/lib/api/files";
 import type { File as DBFile } from "@/lib/types/database";
+import MemoryDie from "../board/MemoryDie";
+import { FilesIcon } from "../ui/icons";
 import { ConfirmDialog, Dialog, EmptyState, Menu, PageHeader, relativeTime } from "../ui/kit";
 
 interface FilesManagerProps {
@@ -76,24 +79,24 @@ export function formatBytes(bytes: number) {
   return `${n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
 }
 
-/** Icon + tint per kind, so a folder of mixed files scans at a glance. */
-function kindOf(file: DBFile): { icon: typeof FileIcon; label: string; tint: string } {
-  if (file.type === "folder") return { icon: Folder, label: "Folder", tint: "text-signal" };
+/** Icon and plain name for each kind of file. */
+function kindOf(file: DBFile): { icon: typeof FileIcon; label: string } {
+  if (file.type === "folder") return { icon: Folder, label: "Folder" };
   const mime = file.mime_type ?? "";
   const ext = (file.extension ?? file.name.split(".").pop() ?? "").toLowerCase();
-  if (mime.startsWith("image/")) return { icon: FileImage, label: "Image", tint: "text-[var(--info)]" };
-  if (mime.startsWith("video/")) return { icon: FileVideo, label: "Video", tint: "text-[var(--warning)]" };
-  if (mime.startsWith("audio/")) return { icon: FileAudio, label: "Audio", tint: "text-[var(--warning)]" };
+  if (mime.startsWith("image/")) return { icon: FileImage, label: "Image" };
+  if (mime.startsWith("video/")) return { icon: FileVideo, label: "Video" };
+  if (mime.startsWith("audio/")) return { icon: FileAudio, label: "Audio" };
   if (/zip|tar|gzip|rar|7z/.test(mime) || ["zip", "tar", "gz", "rar", "7z"].includes(ext))
-    return { icon: FileArchive, label: "Archive", tint: "text-ink-2" };
+    return { icon: FileArchive, label: "Archive" };
   if (
     /javascript|typescript|json|xml|x-sh|x-python/.test(mime) ||
     ["ts", "tsx", "js", "jsx", "json", "py", "rs", "go", "sh", "css", "html", "sql", "md", "yml", "yaml"].includes(ext)
   )
-    return { icon: FileCode, label: "Code", tint: "text-[var(--success)]" };
+    return { icon: FileCode, label: "Code" };
   if (/pdf|word|document|text|rtf/.test(mime) || ["pdf", "doc", "docx", "txt"].includes(ext))
-    return { icon: FileText, label: "Document", tint: "text-ink-2" };
-  return { icon: FileIcon, label: ext ? ext.toUpperCase() : "File", tint: "text-ink-2" };
+    return { icon: FileText, label: "Document" };
+  return { icon: FileIcon, label: ext ? ext.toUpperCase() : "File" };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -332,6 +335,9 @@ export default function FilesManager(_props: FilesManagerProps) {
     if (e.dataTransfer.files.length) upload(e.dataTransfer.files);
   };
 
+  // The die shows this folder's files, whatever is being searched for
+  const folderFiles = useMemo(() => (filesQuery.data ?? []).filter((f) => f.type === "file"), [filesQuery.data]);
+
   /* ------------------------------------------------------------- render */
 
   const quota = quotaQuery.data;
@@ -364,17 +370,17 @@ export default function FilesManager(_props: FilesManagerProps) {
         title="FILE_STORAGE"
         path={
           quota
-            ? `~/files · ${formatBytes(quota.used_bytes)} of ${formatBytes(quota.quota_bytes)} used · drop files anywhere to upload`
-            : "~/files"
+            ? `${formatBytes(quota.used_bytes)} of ${formatBytes(quota.quota_bytes)} used. Drop files anywhere on the page to add them.`
+            : "Drop files anywhere on the page to add them."
         }
         actions={
           <>
-            <label className="relative block w-full sm:w-56">
+            <label className="relative block w-full md:w-52">
               <span className="sr-only">Search this folder</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden />
               <input
                 type="search"
-                className="field h-10 pl-9"
+                className="field pl-9"
                 placeholder="Search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -413,20 +419,22 @@ export default function FilesManager(_props: FilesManagerProps) {
         }
       />
 
+      {!loading && folderFiles.length > 1 && <MemoryDie files={folderFiles} format={formatBytes} onOpen={openItem} />}
+
       {/* Breadcrumb */}
-      <nav aria-label="Folder path" className="mb-4 -mx-1 overflow-x-auto">
+      <nav aria-label="Folder path" className="no-scrollbar mb-3 -mx-1 overflow-x-auto">
         <ol className="flex min-w-max items-center gap-0.5 px-1">
           {trail.map((crumb, i) => {
             const last = i === trail.length - 1;
             return (
               <li key={crumb.id ?? "root"} className="flex items-center">
-                {i > 0 && <ChevronRight className="mx-0.5 h-3.5 w-3.5 text-ink-3" aria-hidden />}
+                {i > 0 && <ChevronRight className="mx-1 h-4 w-4 text-ink-3" aria-hidden />}
                 <button
                   type="button"
                   onClick={() => setFolderId(crumb.id)}
                   aria-current={last ? "page" : undefined}
-                  className={`min-h-9 max-w-[200px] truncate rounded-[var(--radius-xs)] px-2 font-mono text-[13px] transition-colors hover:bg-surface-2 ${
-                    last ? "text-ink" : "text-ink-3 hover:text-ink"
+                  className={`min-h-11 max-w-[220px] truncate px-1 transition-colors ${
+                    last ? "font-trace text-[21px] text-ink" : "text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink"
                   }`}
                 >
                   {crumb.name}
@@ -435,9 +443,7 @@ export default function FilesManager(_props: FilesManagerProps) {
             );
           })}
           {!loading && (
-            <li className="ml-2 font-mono text-xs text-ink-3">
-              {items.length} item{items.length === 1 ? "" : "s"}
-            </li>
+            <li className="ml-1 font-trace text-[21px] text-ink-3">{items.length}</li>
           )}
         </ol>
       </nav>
@@ -452,14 +458,14 @@ export default function FilesManager(_props: FilesManagerProps) {
             className="panel mb-4 p-3"
             role="status"
           >
-            <p className="mb-2 font-mono text-xs text-ink-3">
+            <p className="mb-2 font-semibold text-ink">
               Uploading {uploads.filter((u) => u.done).length}/{uploads.length}
             </p>
             <ul className="space-y-1">
               {uploads.slice(0, 4).map((u) => (
-                <li key={u.name} className="flex items-center gap-2 text-sm text-ink-2">
+                <li key={u.name} className="flex items-center gap-2 text-[15px] text-ink-2">
                   {u.done ? (
-                    <span className="status-dot bg-success" aria-hidden />
+                    <span className="pad !h-3.5 !w-3.5 !border-2" data-filled="true" aria-hidden />
                   ) : (
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-3" aria-hidden />
                   )}
@@ -474,14 +480,14 @@ export default function FilesManager(_props: FilesManagerProps) {
       {/* Content */}
       <div>
         {loading ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 3xl:grid-cols-7">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 3xl:grid-cols-7">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="skeleton h-[132px] rounded-[var(--radius-lg)]" />
+              <div key={i} className="skeleton h-[148px]" />
             ))}
           </div>
         ) : filesQuery.error ? (
           <EmptyState
-            icon={HardDrive}
+            icon={FilesIcon}
             title="Couldn't load this folder"
             body={filesQuery.error instanceof Error ? filesQuery.error.message : undefined}
             action={
@@ -503,34 +509,29 @@ export default function FilesManager(_props: FilesManagerProps) {
               }
             />
           ) : (
-            <button
-              type="button"
-              onClick={() => fileInput.current?.click()}
-              className="flex w-full flex-col items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-line-strong px-6 py-16 text-center transition-colors hover:border-signal hover:bg-signal-soft"
-            >
-              <span className="mb-4 grid h-12 w-12 place-items-center rounded-[var(--radius-md)] border border-line bg-surface-2">
-                <Upload className="h-5 w-5 text-ink-2" aria-hidden />
-              </span>
-              <span className="text-base font-semibold text-ink">
-                {folderId ? "This folder is empty" : "No files yet"}
-              </span>
-              <span className="mt-1.5 max-w-sm text-sm text-ink-2">
-                Drop files here or tap to choose. Up to 5 MB each.
-              </span>
-            </button>
+            <EmptyState
+              icon={FilesIcon}
+              title={folderId ? "This folder is empty" : "No files yet"}
+              body="Drop files here or choose them. Up to 5 MB each."
+              action={
+                <button type="button" className="btn btn-primary" onClick={() => fileInput.current?.click()}>
+                  <Upload aria-hidden /> Choose files
+                </button>
+              }
+            />
           )
         ) : view === "grid" ? (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 3xl:grid-cols-7">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 3xl:grid-cols-7">
             {items.map((file) => (
               <GridItem key={file.id} file={file} onOpen={() => openItem(file)} menu={menuFor(file)} />
             ))}
           </ul>
         ) : (
           <div className="panel">
-            <div className="hidden grid-cols-[1fr_110px_120px_44px] gap-3 border-b border-line px-4 py-2.5 md:grid">
-              <span className="eyebrow">Name</span>
-              <span className="eyebrow text-right">Size</span>
-              <span className="eyebrow text-right">Changed</span>
+            <div className="hidden grid-cols-[1fr_110px_140px_44px] gap-3 border-b border-line px-5 py-3 text-[15px] text-ink-3 md:grid">
+              <span>Name</span>
+              <span className="text-right">Size</span>
+              <span className="text-right">Changed</span>
               <span className="sr-only">Actions</span>
             </div>
             <ul className="divide-y divide-line">
@@ -550,12 +551,11 @@ export default function FilesManager(_props: FilesManagerProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.12 } }}
             transition={{ duration: 0.15 }}
-            className="pointer-events-none fixed inset-0 z-[70] grid place-items-center bg-[color-mix(in_oklch,var(--surface-0)_80%,transparent)] p-6"
+            className="pointer-events-none fixed inset-0 z-[70] grid place-items-center bg-[var(--scrim)] p-6"
           >
-            <div className="flex flex-col items-center rounded-[var(--radius-lg)] border-2 border-dashed border-signal bg-surface px-10 py-12 text-center">
-              <Upload className="mb-3 h-6 w-6 text-signal" aria-hidden />
-              <p className="text-base font-semibold text-ink">Drop to upload</p>
-              <p className="mt-1 font-mono text-xs text-ink-3">into {here.name}</p>
+            <div className="footprint flex flex-col items-center border-2 border-gold bg-surface-1 px-12 py-12 text-center [--cut:24px]">
+              <p className="font-trace text-[28px] leading-tight text-ink">Drop to upload</p>
+              <p className="mt-1.5 text-ink-2">They go into {here.name}.</p>
             </div>
           </motion.div>
         )}
@@ -676,30 +676,25 @@ export default function FilesManager(_props: FilesManagerProps) {
 type MenuItems = Parameters<typeof Menu>[0]["items"];
 
 export function GridItem({ file, onOpen, menu }: { file: DBFile; onOpen: () => void; menu: MenuItems }) {
-  const k = kindOf(file);
   const isFolder = file.type === "folder";
+  const ext = (file.extension ?? file.name.split(".").pop() ?? "").slice(0, 5);
   return (
     <li className="group relative" data-build>
       <button
         type="button"
         onClick={onOpen}
-        className="card-link panel spot flex h-full min-h-[132px] w-full flex-col justify-between p-4 text-left"
+        className="card-link panel spot flex h-full min-h-[148px] w-full flex-col justify-between p-4 text-left"
         aria-label={`${isFolder ? "Open folder" : "View"} ${file.name}`}
       >
-        <span
-          className={`grid h-10 w-10 place-items-center rounded-[var(--radius-md)] border border-line ${
-            isFolder ? "bg-signal-soft" : "bg-surface-2"
-          }`}
-        >
-          <k.icon className={`h-[18px] w-[18px] ${k.tint}`} strokeWidth={1.75} aria-hidden />
+        {/* A file wears its type the way a chip wears its part number */}
+        <span className={`flex h-9 items-center font-trace text-[26px] uppercase leading-none ${isFolder ? "text-gold" : "text-ink-3"}`} aria-hidden>
+          {isFolder ? <FilesIcon width={32} height={32} strokeWidth={1.7} /> : ext}
         </span>
         <span className="mt-4 block min-w-0">
-          <span className="block truncate text-sm font-medium text-ink" title={file.name}>
+          <span className="block truncate font-semibold text-ink" title={file.name}>
             {file.name}
           </span>
-          <span className="mt-1 block truncate font-mono text-[11px] text-ink-3">
-            {isFolder ? "Folder" : `${formatBytes(file.size_bytes)} · ${k.label}`}
-          </span>
+          <span className="block truncate text-[15px] text-ink-2">{isFolder ? "Folder" : formatBytes(file.size_bytes)}</span>
         </span>
       </button>
       <div className="reveal-on-hover absolute right-2 top-2">
@@ -713,24 +708,28 @@ function ListItem({ file, onOpen, menu }: { file: DBFile; onOpen: () => void; me
   const k = kindOf(file);
   const isFolder = file.type === "folder";
   return (
-    <li className="group grid grid-cols-[1fr_44px] items-center gap-3 px-2 md:grid-cols-[1fr_110px_120px_44px] md:px-4">
+    <li className="group grid grid-cols-[1fr_44px] items-center gap-3 px-2 md:grid-cols-[1fr_110px_140px_44px] md:px-5">
       <button
         type="button"
         onClick={onOpen}
         className="-mx-2 flex min-h-14 min-w-0 items-center gap-3 rounded-[var(--radius-sm)] px-2 text-left transition-colors hover:bg-surface-2 md:-mx-2"
       >
-        <k.icon className={`h-[18px] w-[18px] shrink-0 ${k.tint}`} strokeWidth={1.75} aria-hidden />
+        {isFolder ? (
+          <FilesIcon width={21} height={21} className="shrink-0 text-gold" />
+        ) : (
+          <k.icon className="h-[21px] w-[21px] shrink-0 text-ink-3" strokeWidth={1.75} aria-hidden />
+        )}
         <span className="min-w-0">
-          <span className="block truncate text-sm text-ink">{file.name}</span>
-          <span className="block truncate font-mono text-[11px] text-ink-3 md:hidden">
-            {isFolder ? "Folder" : formatBytes(file.size_bytes)} · {relativeTime(file.updated_at)}
+          <span className="block truncate font-semibold text-ink">{file.name}</span>
+          <span className="block truncate text-[15px] text-ink-2 md:hidden">
+            {isFolder ? "Folder" : formatBytes(file.size_bytes)}, {relativeTime(file.updated_at)}
           </span>
         </span>
       </button>
-      <span className="hidden text-right font-mono text-xs tabular-nums text-ink-3 md:block">
-        {isFolder ? "—" : formatBytes(file.size_bytes)}
+      <span className="hidden text-right text-[15px] tabular-nums text-ink-2 md:block">
+        {isFolder ? "" : formatBytes(file.size_bytes)}
       </span>
-      <span className="hidden text-right font-mono text-xs text-ink-3 md:block">{relativeTime(file.updated_at)}</span>
+      <span className="hidden text-right text-[15px] text-ink-2 md:block">{relativeTime(file.updated_at)}</span>
       <div className="reveal-on-hover justify-self-end">
         <Menu label={`Actions for ${file.name}`} trigger={<MoreHorizontal className="h-4 w-4" />} items={menu} />
       </div>
@@ -782,15 +781,15 @@ function MoveList({
               type="button"
               disabled={current || busy}
               onClick={() => onPick(o.id)}
-              className="flex min-h-11 w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 text-left text-sm text-ink transition-colors hover:bg-surface-2 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
+              className="flex min-h-11 w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 text-left text-ink transition-colors hover:bg-surface-2 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
             >
               {o.id ? (
-                <Folder className="h-4 w-4 text-signal" aria-hidden />
+                <FilesIcon width={20} height={20} className="text-gold" />
               ) : (
                 <HardDrive className="h-4 w-4 text-ink-3" aria-hidden />
               )}
               <span className="flex-1 truncate">{o.name}</span>
-              {current && <span className="font-mono text-[11px] text-ink-3">current</span>}
+              {current && <span className="text-[15px] text-ink-2">It&apos;s here now</span>}
             </button>
           </li>
         );
@@ -810,14 +809,11 @@ function Details({ file, location }: { file: DBFile; location?: string }) {
   ];
   return (
     <div>
-      <div className="mb-5 grid h-28 place-items-center rounded-[var(--radius-md)] border border-line bg-surface-2">
-        <k.icon className={`h-8 w-8 ${k.tint}`} strokeWidth={1.5} aria-hidden />
-      </div>
       <dl className="divide-y divide-line">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-center justify-between gap-4 py-2.5">
-            <dt className="eyebrow">{label}</dt>
-            <dd className="truncate text-right font-mono text-[13px] text-ink-2">{value}</dd>
+            <dt className="text-ink-2">{label}</dt>
+            <dd className="truncate text-right text-ink">{value}</dd>
           </div>
         ))}
       </dl>

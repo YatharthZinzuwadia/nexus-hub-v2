@@ -1,5 +1,5 @@
 /**
- * FLOW DIAGRAM — how screens lead to each other.
+ * FLOW DIAGRAM: how screens lead to each other.
  *
  * Stages run left to right on wide screens and top to bottom on narrow ones.
  * Between two stages every node links to every node, which covers the shapes
@@ -77,8 +77,8 @@ export default function FlowDiagram({ label, stages }: { label: string; stages: 
                       n.accent ? "border-signal/50 bg-signal-soft" : "border-line-strong bg-surface-1"
                     }`}
                   >
-                    <span className="block text-[13px] font-medium leading-snug text-ink">{n.label}</span>
-                    {n.detail && <code className="mt-0.5 block break-words text-[11px] leading-snug text-ink-2">{n.detail}</code>}
+                    <span className="block text-[15px] font-medium leading-snug text-ink">{n.label}</span>
+                    {n.detail && <code className="mt-0.5 block break-words text-[15px] leading-snug text-ink-2">{n.detail}</code>}
                   </div>
                 </li>
               ))}

@@ -32,8 +32,8 @@ function Race({ duration }: { duration: number }) {
         {CURVES.map((c) => (
           <li key={c.token}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-              <code className="text-[13px] text-ink">{c.token}</code>
-              <span className="text-[13px] text-ink-2">{c.use}</span>
+              <code className="text-[15px] text-ink">{c.token}</code>
+              <span className="text-[15px] text-ink-2">{c.use}</span>
             </div>
             <div className="mt-3 flex h-5 items-center rounded-full bg-surface-2">
               <div data-curve={c.curve} className="w-full">

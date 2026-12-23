@@ -23,13 +23,13 @@ function WidthReadout() {
   const current = STEPS.findLastIndex(([, from]) => width >= from);
   return (
     <div className="mx-auto max-w-2xl">
-      <p className="font-mono text-4xl tabular-nums tracking-tight text-ink sm:text-5xl">{width}px</p>
+      <p className="font-trace text-4xl text-ink sm:text-5xl">{width}px</p>
       <ol className="mt-6">
         {STEPS.map(([name, from, change], i) => (
           <li
             key={name}
             aria-current={i === current ? "true" : undefined}
-            className={`grid grid-cols-[3.5rem_4.5rem_1fr] items-baseline gap-2 rounded-[var(--radius-sm)] px-3 py-2.5 text-[13px] ${
+            className={`grid grid-cols-[3.5rem_4.5rem_1fr] items-baseline gap-2 rounded-[var(--radius-sm)] px-3 py-2.5 text-[15px] ${
               i === current ? "bg-signal-soft text-ink" : "text-ink-2"
             }`}
           >
@@ -85,8 +85,8 @@ export const ProjectGrid: Story = {
         ["Nexus Hub", "The workspace you're looking at."],
       ].map(([t, pitch]) => (
         <li key={t} className="panel p-5">
-          <p className="font-mono text-[17px] font-medium text-ink">{t}</p>
-          <p className="mt-1.5 text-sm text-ink-2">{pitch}</p>
+          <p className="font-trace text-[21px] text-ink">{t}</p>
+          <p className="mt-1.5 text-[15px] text-ink-2">{pitch}</p>
         </li>
       ))}
     </ul>

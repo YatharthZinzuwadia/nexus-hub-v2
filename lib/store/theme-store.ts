@@ -2,54 +2,47 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 /**
- * THEME STORE - Dark/Light Mode Management
+ * THEME STORE: the colour of the solder mask, saved in localStorage as
+ * "nexus-theme" and applied as data-theme on <html> (ThemeProvider).
  *
- * Features:
- * - Persistent theme preference (localStorage)
- * - System preference detection
- * - Smooth theme transitions
- *
- * Modes:
- * - 'dark': Force dark mode
- * - 'light': Force light mode
- * - 'system': Follow OS preference
- *
- * Implementation:
- * - Uses Zustand persist middleware
- * - Saves to localStorage as 'nexus-theme'
- * - Applied via data-theme attribute on <html>
- *
- * Usage:
- * ```tsx
- * const { theme, setTheme } = useThemeStore()
- *
- * <button onClick={() => setTheme('dark')}>Dark</button>
- * <button onClick={() => setTheme('light')}>Light</button>
- * <button onClick={() => setTheme('system')}>System</button>
- * ```
+ * "dark" is the black mask, "light" the white one. They keep those names
+ * because the profile table in the database knows them.
  */
 
-type Theme = "dark" | "light" | "system";
+export type Mask = "dark" | "red" | "light";
+export type Theme = Mask | "system";
+
+/** Every mask the site ships in, in the order the switches show them. */
+export const MASKS: { id: Mask; label: string }[] = [
+  { id: "dark", label: "Black" },
+  { id: "red", label: "Red" },
+  { id: "light", label: "White" },
+];
+
+/** The DIP switches on the settings page. All on unless someone turns one off. */
+export type BoardSwitch = "lamp" | "build" | "drift";
 
 interface ThemeState {
   theme: Theme;
-  resolvedTheme: "dark" | "light"; // Actual theme after resolving 'system'
+  /** The mask on screen, after resolving "system" */
+  resolvedTheme: Mask;
+  /** lamp: copper follows the pointer. build: agents assemble each screen. drift: the 3D board sways. */
+  switches: Record<BoardSwitch, boolean>;
+  flip: (id: BoardSwitch) => void;
   setTheme: (theme: Theme) => void;
-  setResolvedTheme: (theme: "dark" | "light") => void;
+  setResolvedTheme: (theme: Mask) => void;
 }
 
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
-      theme: "dark", // Default to dark (matches your current design)
+      theme: "dark",
       resolvedTheme: "dark",
-
+      switches: { lamp: true, build: true, drift: true },
+      flip: (id) => set((s) => ({ switches: { ...s.switches, [id]: !s.switches[id] } })),
       setTheme: (theme) => set({ theme }),
-
       setResolvedTheme: (resolvedTheme) => set({ resolvedTheme }),
     }),
-    {
-      name: "nexus-theme", // localStorage key
-    }
-  )
+    { name: "nexus-theme" },
+  ),
 );

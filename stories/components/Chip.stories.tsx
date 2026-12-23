@@ -40,7 +40,7 @@ export const StatusDot: Story = {
   argTypes: { label: { control: false } },
   parameters: { code: '<span className="status-dot bg-success" />' },
   render: () => (
-    <ul className="space-y-3 font-mono text-xs text-ink-2">
+    <ul className="space-y-3 font-mono text-[14.5px] text-ink-2">
       {[
         ["bg-success", "Live"],
         ["bg-warning", "In progress"],
@@ -59,7 +59,7 @@ export const Key: Story = {
   args: { label: "⌘K" },
   parameters: { code: ({ label }: Record<string, unknown>) => `<kbd className="kbd">${String(label)}</kbd>` },
   render: ({ label }) => (
-    <p className="text-sm text-ink-2">
+    <p className="text-[15px] text-ink-2">
       Press <kbd className="kbd">{label}</kbd> anywhere to search.
     </p>
   ),

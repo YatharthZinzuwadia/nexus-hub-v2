@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * INSPECTOR — what you can change about the story on the canvas, the code for
+ * INSPECTOR: what you can change about the story on the canvas, the code for
  * exactly what it shows, and the callbacks it has fired.
  */
 
@@ -76,7 +76,7 @@ export default function Inspector({ story, args, edited, onChange, onReset, even
         {tab === "code" && <Code text={codeFor(story, args)} />}
         {tab === "events" &&
           (events.length ? (
-            <ol className="max-h-72 divide-y divide-line overflow-y-auto font-mono text-xs">
+            <ol className="max-h-72 divide-y divide-line overflow-y-auto font-mono text-[14.5px]">
               {events.map((e) => (
                 <li key={e.key} className="flex gap-3 px-4 py-2.5">
                   <span className="shrink-0 text-ink">{e.name}</span>
@@ -85,7 +85,7 @@ export default function Inspector({ story, args, edited, onChange, onReset, even
               ))}
             </ol>
           ) : (
-            <p className="px-4 py-6 text-sm text-ink-2">Use the component above. Everything it reports shows up here.</p>
+            <p className="px-4 py-6 text-[15px] text-ink-2">Use the component above. Everything it reports shows up here.</p>
           ))}
       </div>
     </section>
@@ -99,15 +99,15 @@ function ControlRow({ name, type, value, onChange }: { name: string; type: ArgTy
   return (
     <li className="grid gap-x-6 gap-y-2.5 px-4 py-3 sm:grid-cols-[minmax(0,22rem)_minmax(0,20rem)] sm:items-center sm:justify-between lg:justify-start 2xl:grid-cols-1">
       <div className="min-w-0">
-        <label htmlFor={control ? id : undefined} className="block font-mono text-[13px] text-ink">
+        <label htmlFor={control ? id : undefined} className="block font-mono text-[15px] text-ink">
           {name}
         </label>
-        {type.description && <p className="mt-0.5 text-[13px] leading-snug text-ink-2">{type.description}</p>}
+        {type.description && <p className="mt-0.5 text-[15px] leading-snug text-ink-2">{type.description}</p>}
       </div>
       {control ? (
         <Control id={id} name={name} type={type} value={value} onChange={onChange} />
       ) : (
-        type.action && <span className="font-mono text-xs text-ink-3">callback, see Events</span>
+        type.action && <span className="font-mono text-[14.5px] text-ink-3">callback, see Events</span>
       )}
     </li>
   );
@@ -129,8 +129,8 @@ function Control({ id, name, type, value, onChange }: { id: string; name: string
           // The padding grows the touch target past the 24px switch
           className="-my-2 w-fit py-2 pointer-coarse:py-3"
         >
-          <span className={`block h-6 w-10 rounded-full border p-[3px] transition-colors duration-150 ${value ? "border-transparent bg-signal" : "border-line-strong bg-surface-3"}`}>
-            <span className={`block h-4 w-4 rounded-full transition-transform duration-150 ease-out ${value ? "translate-x-4 bg-signal-ink" : "bg-ink-2"}`} />
+          <span className={`block h-6 w-10 rounded-full border p-[3px] transition-colors duration-150 ${value ? "border-transparent bg-gold" : "border-line-strong bg-surface-3"}`}>
+            <span className={`block h-4 w-4 rounded-full transition-transform duration-150 ease-out ${value ? "translate-x-4 bg-gold-ink" : "bg-ink-2"}`} />
           </span>
         </button>
       );
@@ -165,7 +165,7 @@ function Control({ id, name, type, value, onChange }: { id: string; name: string
             onChange={(e) => onChange(Number(e.target.value))}
             className="h-8 min-w-0 flex-1 accent-[var(--signal)]"
           />
-          <output htmlFor={id} className="w-12 text-right font-mono text-xs tabular-nums text-ink-2">
+          <output htmlFor={id} className="w-12 text-right font-mono text-[14.5px] tabular-nums text-ink-2">
             {String(value)}
           </output>
         </div>
@@ -209,7 +209,7 @@ function Code({ text }: { text: string }) {
   };
   return (
     <div className="relative">
-      <pre className="overflow-x-auto p-4 pr-14 text-[13px] leading-relaxed text-ink-2">
+      <pre className="overflow-x-auto p-4 pr-14 text-[15px] leading-relaxed text-ink-2">
         <code>{highlight(text)}</code>
       </pre>
       <button type="button" className="btn btn-ghost btn-icon btn-sm absolute right-2 top-2.5" onClick={copy} aria-label={copied ? "Copied" : "Copy code"}>

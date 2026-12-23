@@ -30,6 +30,7 @@
  */
 
 import { useLayoutEffect } from "react";
+import { useThemeStore } from "@/lib/store/theme-store";
 
 const SESSION_PREFIX = "nexus-build:";
 const HARD_STOP = 3600; // ms: everything is revealed by now
@@ -439,6 +440,13 @@ function run(root: HTMLElement, onDone: () => void): () => void {
   };
 }
 
+/** Lets every screen be built again on its next visit. */
+export function forgetBuilds() {
+  Object.keys(sessionStorage)
+    .filter((k) => k.startsWith(SESSION_PREFIX))
+    .forEach((k) => sessionStorage.removeItem(k));
+}
+
 /**
  * Mount once in the workspace shell. On the first visit to each screen in a
  * session it hides the screen's `[data-build]` pieces, waits for the content
@@ -449,7 +457,7 @@ export function useAgentBuild(pathname: string) {
     const main = document.getElementById("main");
     if (!main) return;
     const key = SESSION_PREFIX + pathname;
-    if (sessionStorage.getItem(key)) return;
+    if (sessionStorage.getItem(key) || !useThemeStore.getState().switches.build) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     sessionStorage.setItem(key, "1");
 

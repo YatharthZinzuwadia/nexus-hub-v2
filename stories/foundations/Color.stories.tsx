@@ -35,10 +35,10 @@ function Swatch({ token, use }: { token: string; use: string }) {
         aria-hidden
       />
       <span className="min-w-0 flex-1">
-        <code className="block text-[13px] text-ink">{token}</code>
-        <span className="block text-[13px] text-ink-2">{use}</span>
+        <code className="block text-[15px] text-ink">{token}</code>
+        <span className="block text-[15px] text-ink-2">{use}</span>
       </span>
-      <code className="hidden shrink-0 text-xs text-ink-3 sm:block">{value}</code>
+      <code className="hidden shrink-0 text-[14.5px] text-ink-3 sm:block">{value}</code>
     </li>
   );
 }
@@ -59,7 +59,7 @@ const meta: Meta = {
     layout: "padded",
     docs: {
       description: {
-        component: "Every grey shares the accent's hue, and one red does all the pointing. Values follow the theme.",
+        component: "The board comes in black, red or white. Red says what matters, copper marks what you can touch. Switch the board colour above to see each value change.",
       },
     },
   },
@@ -67,7 +67,7 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-export const __namedExportsOrder = ["Surfaces", "InkAndLines", "Signal", "Status"];
+export const __namedExportsOrder = ["Surfaces", "InkAndLines", "Signal", "Copper", "Plate", "Status"];
 
 export const Surfaces: Story = {
   parameters: { code: '<div className="bg-surface-1 hover:bg-surface-2" />' },
@@ -103,10 +103,38 @@ export const Signal: Story = {
   render: () => (
     <Ramp
       tokens={[
-        ["--signal", "Primary actions, selection and risk"],
-        ["--signal-strong", "Hover on primary"],
+        ["--signal", "What matters now, and anything late"],
+        ["--signal-fill", "Main buttons"],
+        ["--signal-strong", "Hover on main buttons"],
         ["--signal-soft", "Tint behind selected items"],
         ["--signal-ink", "Text on red"],
+      ]}
+    />
+  ),
+};
+
+export const Copper: Story = {
+  parameters: { code: '<span className="pad" data-filled="true" />' },
+  render: () => (
+    <Ramp
+      tokens={[
+        ["--gold", "Contacts: pads, pins, the tab you're on"],
+        ["--gold-deep", "Contacts at rest"],
+        ["--trace", "The board behind every page"],
+      ]}
+    />
+  ),
+};
+
+export const Plate: Story = {
+  parameters: { code: '<section className="plate p-6">…</section>' },
+  render: () => (
+    <Ramp
+      tokens={[
+        ["--plate", "The one red plate on a page"],
+        ["--plate-2", "Parts set into it"],
+        ["--plate-ink", "Text on it"],
+        ["--plate-ink-2", "Quieter text on it"],
       ]}
     />
   ),
@@ -118,7 +146,7 @@ export const Status: Story = {
     <Ramp
       tokens={[
         ["--success", "Done, online"],
-        ["--warning", "High priority, needs a look"],
+        ["--warning", "Needs a look"],
         ["--info", "Neutral notices"],
       ]}
     />

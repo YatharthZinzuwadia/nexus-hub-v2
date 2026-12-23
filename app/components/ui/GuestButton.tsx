@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, UserRound } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { startGuestSession } from "@/lib/guest";
 
@@ -35,8 +35,8 @@ export default function GuestButton({
 
   return (
     <button type="button" onClick={go} disabled={busy} className={className}>
-      {busy ? <Loader2 className="animate-spin" /> : <UserRound />}
-      {busy ? "Setting up your sandbox…" : label}
+      {busy && <Loader2 className="animate-spin" />}
+      {busy ? "Setting up your workspace…" : label}
     </button>
   );
 }

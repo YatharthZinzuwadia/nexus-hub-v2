@@ -1,5 +1,5 @@
 /**
- * THE LIBRARY — every story file, grouped into the eight sections the Design
+ * THE LIBRARY: every story file, grouped into the eight sections the Design
  * System tab has had from the start, in the same order.
  *
  * To add a component: write stories/<group>/<Name>.stories.tsx with a title of
@@ -21,12 +21,15 @@ import * as Dialog from "@/stories/components/Dialog.stories";
 import * as PageHeader from "@/stories/components/PageHeader.stories";
 import * as StatTile from "@/stories/components/StatTile.stories";
 import * as EmptyState from "@/stories/components/EmptyState.stories";
-import * as ProjectCover from "@/stories/components/ProjectCover.stories";
+import * as BoardCard from "@/stories/components/BoardCard.stories";
+import * as MemoryDie from "@/stories/components/MemoryDie.stories";
+import * as ProjectChip from "@/stories/components/ProjectChip.stories";
 import * as ProjectDetails from "@/stories/components/ProjectDetails.stories";
 import * as TaskCard from "@/stories/components/TaskCard.stories";
 import * as TaskEditor from "@/stories/components/TaskEditor.stories";
 import * as FileTile from "@/stories/components/FileTile.stories";
 
+import * as AgentBuild from "@/stories/animation/AgentBuild.stories";
 import * as Easing from "@/stories/animation/Easing.stories";
 import * as ScreenEntrance from "@/stories/animation/ScreenEntrance.stories";
 import * as TerminalTitle from "@/stories/animation/TerminalTitle.stories";
@@ -34,6 +37,7 @@ import * as Loading from "@/stories/animation/Loading.stories";
 import * as Timeline from "@/stories/animation/Timeline.stories";
 import * as ParticleField from "@/stories/animation/ParticleField.stories";
 
+import * as LayerStack from "@/stories/3d/LayerStack.stories";
 import * as SystemMap from "@/stories/3d/SystemMap.stories";
 import * as Navigation from "@/stories/flows/Navigation.stories";
 
@@ -71,9 +75,10 @@ const entries = (
   [
     Color, Typography, Shape,
     Button, TextField, SegmentedControl, Chip, Menu, Dialog, PageHeader, StatTile,
-    EmptyState, ProjectCover, ProjectDetails, TaskCard, TaskEditor, FileTile,
-    Easing, ScreenEntrance, TerminalTitle, Loading, Timeline, ParticleField,
-    SystemMap, Navigation, Hover, PressAndFocus, Breakpoints, PageFrame, Toast, ConfirmDialog,
+    EmptyState, ProjectChip, ProjectDetails, TaskCard, TaskEditor, FileTile,
+    BoardCard, MemoryDie,
+    AgentBuild, Easing, ScreenEntrance, TerminalTitle, Loading, Timeline, ParticleField,
+    SystemMap, LayerStack, Navigation, Hover, PressAndFocus, Breakpoints, PageFrame, Toast, ConfirmDialog,
   ] as unknown as StoryModule[]
 ).map(readModule);
 

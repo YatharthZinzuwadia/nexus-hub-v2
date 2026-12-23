@@ -4,11 +4,12 @@
  *   "new task Fix login !high #auth due fri" → create a task
  *   "what's overdue?"                         → run the Triage agent
  *   "go to files" / "files"                   → navigate
- *   "light" / "dark mode"                     → switch theme
+ *   "red board" / "dark mode"                 → change the board colour
  * Pure functions, no React, so it is trivially testable.
  */
 
 import type { TaskPriority } from "@/lib/types/database";
+import type { Mask } from "@/lib/store/theme-store";
 import { matchWorkflow, WORKFLOWS, type WorkflowId } from "./workflows";
 
 export interface NavTarget {
@@ -24,7 +25,7 @@ export const NAV_TARGETS: NavTarget[] = [
   { label: "Projects", href: "/projects", keywords: ["projects", "repos", "portfolio"], go: "p" },
   { label: "Tasks", href: "/tasks", keywords: ["tasks", "todo", "kanban"], go: "t" },
   { label: "Files", href: "/files", keywords: ["files", "uploads", "documents"], go: "f" },
-  { label: "Agents", href: "/agents", keywords: ["agents", "automation", "runs"], go: "a" },
+  { label: "Automation", href: "/agents", keywords: ["agents", "automation", "runs"], go: "a" },
   { label: "Co-Pilot", href: "/copilot", keywords: ["copilot", "co-pilot", "chat", "assistant"], go: "c" },
   { label: "Profile", href: "/profile", keywords: ["profile", "account", "me", "settings"], go: "u" },
   { label: "Design System", href: "/design", keywords: ["design", "tokens", "system"], go: "s" },
@@ -41,7 +42,7 @@ export type Intent =
   | { kind: "create-task"; draft: TaskDraft }
   | { kind: "run"; workflowId: WorkflowId; label: string }
   | { kind: "navigate"; href: string; label: string }
-  | { kind: "theme"; theme: "light" | "dark" };
+  | { kind: "theme"; theme: Mask };
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
@@ -109,8 +110,9 @@ export function parseCommand(raw: string): Intent[] {
   if (wf && !create) out.push({ kind: "run", workflowId: wf.id, label: wf.name });
 
   // 3. Theme
-  if (/\b(light|dark)\b/.test(lower) && /(mode|theme|^light$|^dark$|switch)/.test(lower)) {
-    out.push({ kind: "theme", theme: lower.includes("light") ? "light" : "dark" });
+  const mask = lower.match(/\b(light|white|dark|black|red)\b/)?.[1];
+  if (mask && (lower === mask || /\b(mode|theme|board|mask|switch)\b/.test(lower))) {
+    out.push({ kind: "theme", theme: mask === "red" ? "red" : mask === "light" || mask === "white" ? "light" : "dark" });
   }
 
   // 4. Navigation

@@ -4,9 +4,10 @@
  * dev tools) that also uses window messages.
  */
 
+import type { Mask } from "@/lib/store/theme-store";
 import type { Args } from "./csf";
 
-export type PreviewTheme = "dark" | "light";
+export type PreviewTheme = Mask;
 
 /** Page → frame: show this story, like this. */
 export interface RenderMessage {

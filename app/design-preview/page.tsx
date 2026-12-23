@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MASKS } from "@/lib/store/theme-store";
 import PreviewFrame from "@/app/components/design/PreviewFrame";
 
 export const metadata: Metadata = { title: "Preview", robots: { index: false } };
@@ -14,5 +15,5 @@ export default async function DesignPreviewPage({
   searchParams: Promise<{ story?: string; theme?: string }>;
 }) {
   const { story, theme } = await searchParams;
-  return <PreviewFrame storyId={story ?? ""} theme={theme === "light" ? "light" : theme === "dark" ? "dark" : undefined} />;
+  return <PreviewFrame storyId={story ?? ""} theme={MASKS.find((m) => m.id === theme)?.id} />;
 }

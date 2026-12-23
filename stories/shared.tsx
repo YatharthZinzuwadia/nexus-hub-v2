@@ -105,3 +105,21 @@ export const sampleFile: DBFile = {
   created_at: daysFromNow(-4),
   updated_at: daysFromNow(-4),
 };
+
+/** A project's worth of tasks: two late or due, a few open, two finished. */
+export const sampleTasks: Task[] = (
+  [
+    ["Alert when a check fails twice", "todo", -2],
+    ["Record the demo video", "in-progress", 3],
+    ["Pick a status page domain", "todo", null],
+    ["Write the install guide", "review", 6],
+    ["Ship the first release", "done", -9],
+    ["Store checks in SQLite", "done", -14],
+  ] as const
+).map(([title, status, due], i) => ({
+  ...sampleTask,
+  id: `sample-task-${i}`,
+  title,
+  status,
+  due_date: due === null ? null : daysFromNow(due),
+}));

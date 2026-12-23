@@ -22,7 +22,7 @@ const meta: Meta<FieldArgs> = {
       [
         `<label htmlFor="title" className="field-label">${String(label)}</label>`,
         `<input id="title" className="field" placeholder="${String(placeholder)}"${error ? " aria-invalid" : ""}${disabled ? " disabled" : ""} />`,
-        error && `<p className="mt-1.5 text-xs text-signal">${String(error)}</p>`,
+        error && `<p className="mt-1.5 text-[14.5px] text-signal">${String(error)}</p>`,
       ]
         .filter(Boolean)
         .join("\n"),
@@ -42,7 +42,7 @@ const meta: Meta<FieldArgs> = {
         aria-describedby={error ? "story-field-error" : undefined}
       />
       {error && (
-        <p id="story-field-error" className="mt-1.5 text-xs text-signal">
+        <p id="story-field-error" className="mt-1.5 text-[14.5px] text-signal">
           {error}
         </p>
       )}

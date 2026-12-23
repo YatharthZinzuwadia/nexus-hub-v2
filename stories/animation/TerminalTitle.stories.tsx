@@ -26,7 +26,7 @@ function Replayable({ text, duration }: { text: string; duration?: number }) {
   // Lazy state: one new mark per mount, stable across re-renders
   const [mark] = useState(() => " ".repeat((plays = (plays % 40) + 1)));
   return (
-    <h1 className="font-mono text-3xl font-medium tracking-tight text-ink sm:text-5xl">
+    <h1 className="font-trace text-3xl text-ink sm:text-5xl">
       <DecryptText text={text + mark} duration={duration} />
     </h1>
   );

@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Preview } from "@storybook/nextjs-vite";
-import { geistSans, plexMono } from "../app/fonts";
+import { fontVariables } from "../app/fonts";
 import "../app/globals.css";
 import { ThemedToaster } from "../app/components/ui/ThemedToaster";
 import { useSpotlight } from "../hooks/useSpotlight";
@@ -14,7 +14,7 @@ function SiteFrame({ mode, children }: { mode: string; children: ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-theme", mode);
-    root.classList.add(...`${geistSans.variable} ${plexMono.variable}`.split(" "));
+    root.classList.add(...fontVariables.split(" "));
   }, [mode]);
   return <>{children}</>;
 }
@@ -46,12 +46,13 @@ const preview: Preview = {
   ],
   globalTypes: {
     theme: {
-      description: "Theme",
+      description: "Solder mask",
       toolbar: {
         icon: "mirror",
         items: [
-          { value: "dark", title: "Dark" },
-          { value: "light", title: "Light" },
+          { value: "dark", title: "Black mask" },
+          { value: "red", title: "Red mask" },
+          { value: "light", title: "White mask" },
         ],
         dynamicTitle: true,
       },

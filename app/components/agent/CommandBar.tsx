@@ -4,7 +4,7 @@
  * COMMAND BAR (⌘K / Ctrl+K / "/")
  * One input that understands three things: run an agent, create a task in
  * plain words, or jump somewhere. Opens instantly with no animation (it's a
- * keyboard-first surface used many times a day — Emil: don't animate those).
+ * keyboard-first surface used many times a day).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,20 +14,19 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   CornerDownLeft,
-  Moon,
+  Palette,
   Plus,
-  Sparkles,
-  Sun,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useUIStore } from "@/lib/store/ui-store";
 import { useAuthStore } from "@/lib/store/auth-store";
-import { useThemeStore } from "@/lib/store/theme-store";
+import { MASKS, useThemeStore } from "@/lib/store/theme-store";
 import { useAgentStore } from "@/lib/agent/store";
 import { NAV_TARGETS, parseCommand, type Intent } from "@/lib/agent/command";
 import { WORKFLOWS, getWorkflow } from "@/lib/agent/workflows";
 import { createTask } from "@/lib/api/tasks";
+import { SearchIcon } from "../ui/icons";
 import { useFocusTrap } from "../ui/kit";
 
 interface Row {
@@ -89,7 +88,7 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
           group: "Run an agent",
           icon: w.icon,
           label: w.name,
-          hint: w.writes ? "proposes changes" : "read-only",
+          hint: w.writes ? "Suggests changes" : "Only reads",
           intent: { kind: "run", workflowId: w.id, label: w.name } as Intent,
         })),
         ...NAV_TARGETS.map((n) => ({
@@ -108,7 +107,7 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
           const d = intent.draft;
           const meta = [d.priority !== "medium" && d.priority, ...d.tags.map((t) => `#${t}`), d.due_date && `due ${d.due_date}`]
             .filter(Boolean)
-            .join(" · ");
+            .join(", ");
           return { id: `c${i}`, group: "Create", icon: Plus, label: `New task: ${d.title}`, hint: meta, intent };
         }
         case "run": {
@@ -119,8 +118,8 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
           return {
             id: `t${i}`,
             group: "Appearance",
-            icon: intent.theme === "light" ? Sun : Moon,
-            label: `Switch to ${intent.theme} mode`,
+            icon: Palette,
+            label: `Paint the board ${MASKS.find((m) => m.id === intent.theme)?.label.toLowerCase() ?? "to match my system"}`,
             intent,
           };
         case "navigate":
@@ -213,17 +212,17 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
         role="dialog"
         aria-modal="true"
         aria-label="Command bar"
-        className="material flex h-[100dvh] w-full flex-col overflow-hidden sm:h-auto sm:max-h-[min(560px,76dvh)] sm:max-w-[640px] sm:rounded-[var(--radius-lg)] sm:border"
+        className="material flex h-[100dvh] w-full flex-col overflow-hidden sm:h-auto sm:max-h-[min(560px,76dvh)] sm:max-w-[640px] sm:cut sm:border"
       >
         <div className="flex items-center gap-3 border-b border-line px-4 pt-[max(0px,env(safe-area-inset-top))] sm:pt-0">
-          <Sparkles className="h-4 w-4 shrink-0 text-signal" aria-hidden />
+          <SearchIcon width={21} height={21} className="shrink-0 text-ink-3" />
           <input
             data-autofocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Ask an agent, add a task, or jump to a screen…"
-            className="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
+            placeholder="Go somewhere, add a task, run an agent"
+            className="h-16 min-w-0 flex-1 bg-transparent text-[18px] text-ink outline-none placeholder:text-ink-3"
             aria-label="Command"
             aria-controls="command-list"
             aria-activedescendant={rows[active] ? `cmd-${rows[active].id}` : undefined}
@@ -240,7 +239,7 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
 
         <div ref={listRef} id="command-list" role="listbox" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
           {rows.length === 0 && (
-            <p className="px-3 py-8 text-center text-sm text-ink-3">No match. Try “what’s overdue” or “new task …”.</p>
+            <p className="px-3 py-8 text-center text-ink-2">Nothing matches. Try “what’s overdue” or “new task …”.</p>
           )}
           {rows.map((row, i) => {
             const header = row.group !== lastGroup ? row.group : null;
@@ -248,7 +247,7 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
             const Icon = row.icon;
             return (
               <div key={row.id}>
-                {header && <div className="eyebrow px-3 pb-2 pt-3">{header}</div>}
+                {header && <div className="px-3 pb-1.5 pt-4 text-[15px] font-semibold text-ink-2">{header}</div>}
                 <button
                   type="button"
                   id={`cmd-${row.id}`}
@@ -261,10 +260,10 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
                     i === active ? "bg-surface-3" : ""
                   }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 ${i === active ? "text-signal" : "text-ink-3"}`} aria-hidden />
+                  <Icon className={`h-5 w-5 shrink-0 ${i === active ? "text-gold" : "text-ink-3"}`} aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-ink">{row.label}</span>
-                    {row.hint && <span className="block truncate text-xs text-ink-3">{row.hint}</span>}
+                    <span className="block truncate text-ink">{row.label}</span>
+                    {row.hint && <span className="block truncate text-[15px] text-ink-2">{row.hint}</span>}
                   </span>
                   {row.keys && (
                     <span className="hidden shrink-0 items-center gap-1 sm:flex" aria-label={`Shortcut ${row.keys.join(" then ")}`}>
@@ -282,7 +281,7 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
           })}
         </div>
 
-        <div className="hidden items-center gap-4 border-t border-line px-4 py-2.5 text-xs text-ink-3 sm:flex">
+        <div className="hidden items-center gap-4 border-t border-line px-4 py-3 text-[15px] text-ink-2 sm:flex">
           <span className="flex items-center gap-1.5">
             <span className="kbd">↑</span>
             <span className="kbd">↓</span> move
@@ -290,7 +289,7 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
           <span className="flex items-center gap-1.5">
             <span className="kbd">↵</span> run
           </span>
-          <span className="ml-auto truncate font-mono">try: new task Ship demo !high #portfolio due fri</span>
+          <span className="ml-auto truncate">Try “new task Ship demo !high due fri”</span>
         </div>
       </div>
     </div>

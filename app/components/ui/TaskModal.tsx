@@ -2,12 +2,12 @@
 
 /**
  * Create / edit a task. Bottom sheet on phones, centred dialog elsewhere
- * (via the shared Dialog). Adds a due date, which the agents rely on.
+ * (via the shared Dialog). Choosing a project gives that project's chip a pin.
  */
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { Task, TaskPriority, TaskStatus } from "@/lib/types/database";
+import type { Project, Task, TaskPriority, TaskStatus } from "@/lib/types/database";
 import { Dialog } from "./kit";
 
 export interface TaskFormData {
@@ -17,6 +17,7 @@ export interface TaskFormData {
   priority: TaskPriority;
   tags: string[];
   due_date: string | null;
+  project_id: string | null;
 }
 
 interface TaskModalProps {
@@ -27,7 +28,11 @@ interface TaskModalProps {
   mode: "create" | "edit";
   /** Column the "+" was pressed in */
   defaultStatus?: TaskStatus;
+  /** Offered in the project list; the field is hidden when there are none */
+  projects?: Project[];
 }
+
+const NO_PROJECTS: Project[] = [];
 
 const STATUSES: { v: TaskStatus; l: string }[] = [
   { v: "todo", l: "To do" },
@@ -37,13 +42,14 @@ const STATUSES: { v: TaskStatus; l: string }[] = [
 ];
 const PRIORITIES: TaskPriority[] = ["low", "medium", "high", "urgent"];
 
-export const TaskModal = ({ task, isOpen, onClose, onSave, mode, defaultStatus = "todo" }: TaskModalProps) => {
+export const TaskModal = ({ task, isOpen, onClose, onSave, mode, defaultStatus = "todo", projects = NO_PROJECTS }: TaskModalProps) => {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<TaskStatus>("todo");
   const [priority, setPriority] = useState<TaskPriority>("medium");
   const [tags, setTags] = useState("");
   const [due, setDue] = useState("");
+  const [projectId, setProjectId] = useState("");
   const [saving, setSaving] = useState(false);
   const [titleError, setTitleError] = useState("");
 
@@ -57,6 +63,7 @@ export const TaskModal = ({ task, isOpen, onClose, onSave, mode, defaultStatus =
       setPriority(task.priority);
       setTags(task.tags.join(", "));
       setDue(task.due_date?.slice(0, 10) ?? "");
+      setProjectId(task.project_id ?? "");
     } else {
       setTitle("");
       setDescription("");
@@ -64,6 +71,7 @@ export const TaskModal = ({ task, isOpen, onClose, onSave, mode, defaultStatus =
       setPriority("medium");
       setTags("");
       setDue("");
+      setProjectId("");
     }
   }, [task, mode, isOpen, defaultStatus]);
 
@@ -85,6 +93,7 @@ export const TaskModal = ({ task, isOpen, onClose, onSave, mode, defaultStatus =
           .map((t) => t.trim().replace(/^#/, ""))
           .filter(Boolean),
         due_date: due || null,
+        project_id: projectId || null,
       });
       onClose();
     } catch (error) {
@@ -127,7 +136,7 @@ export const TaskModal = ({ task, isOpen, onClose, onSave, mode, defaultStatus =
             aria-describedby={titleError ? "t-title-err" : undefined}
           />
           {titleError && (
-            <p id="t-title-err" className="mt-1.5 text-xs text-signal">
+            <p id="t-title-err" className="mt-1.5 text-[15px] font-semibold text-signal">
               {titleError}
             </p>
           )}
@@ -142,7 +151,7 @@ export const TaskModal = ({ task, isOpen, onClose, onSave, mode, defaultStatus =
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className="field min-h-[96px]"
-            placeholder="Context, links, acceptance criteria…"
+            placeholder="Context, links, what done looks like"
             rows={3}
           />
         </div>
@@ -168,6 +177,22 @@ export const TaskModal = ({ task, isOpen, onClose, onSave, mode, defaultStatus =
           </div>
         </div>
 
+        {projects.length > 0 && (
+          <div>
+            <label htmlFor="t-project" className="field-label">
+              Project
+            </label>
+            <select id="t-project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="field">
+              <option value="">No project</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <fieldset>
           <legend className="field-label">Priority</legend>
           <div className="segmented w-full">
@@ -177,7 +202,7 @@ export const TaskModal = ({ task, isOpen, onClose, onSave, mode, defaultStatus =
                 type="button"
                 aria-pressed={priority === p}
                 onClick={() => setPriority(p)}
-                className="flex-1 capitalize"
+                className="flex-1 !px-2 capitalize"
               >
                 {p}
               </button>
@@ -187,7 +212,7 @@ export const TaskModal = ({ task, isOpen, onClose, onSave, mode, defaultStatus =
 
         <div>
           <label htmlFor="t-tags" className="field-label">
-            Tags <span className="text-ink-3">(comma separated)</span>
+            Tags <span className="font-normal text-ink-3">(comma separated)</span>
           </label>
           <input id="t-tags" value={tags} onChange={(e) => setTags(e.target.value)} className="field" placeholder="frontend, bug" />
         </div>

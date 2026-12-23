@@ -22,7 +22,7 @@ const meta: Meta<EntranceArgs> = {
   render: ({ stagger }) => (
     <ul key={stagger} className="w-80 max-w-full space-y-2">
       {["Read the brief", "Build the first cut", "Test it on a phone", "Ship it"].map((label, i) => (
-        <motion.li key={label} className="panel px-4 py-3 text-sm text-ink" {...enter(i * stagger)}>
+        <motion.li key={label} className="panel px-4 py-3 text-[15px] text-ink" {...enter(i * stagger)}>
           {label}
         </motion.li>
       ))}

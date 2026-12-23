@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * PREVIEW FRAME — renders one story, alone.
+ * PREVIEW FRAME: renders one story, alone.
  * Inside the /design canvas it takes orders by message; opened directly it
  * reads the story from the address and stands on its own.
  */
@@ -94,7 +94,7 @@ export default function PreviewFrame({ storyId, theme }: { storyId: string; them
   if (!isClient) return null;
   if (!found)
     return (
-      <main className="grid min-h-dvh place-items-center p-6 text-center text-sm text-ink-2">
+      <main className="grid min-h-dvh place-items-center p-6 text-center text-[15px] text-ink-2">
         There&apos;s no story with this address. Pick one from the design system.
       </main>
     );
@@ -123,8 +123,8 @@ class StoryBoundary extends Component<{ children: ReactNode }, { error: string |
     if (this.state.error === null) return this.props.children;
     return (
       <div className="max-w-md" role="alert">
-        <p className="text-sm font-medium text-ink">This story stopped working.</p>
-        <p className="mt-1 font-mono text-xs text-signal">{this.state.error}</p>
+        <p className="text-[15px] font-medium text-ink">This story stopped working.</p>
+        <p className="mt-1 font-mono text-[14.5px] text-signal">{this.state.error}</p>
       </div>
     );
   }

@@ -7,7 +7,7 @@
 import { ArrowRight, Check, Plus } from "lucide-react";
 import type { SectionId } from "@/lib/design/library";
 import type { Project } from "@/lib/types/database";
-import { ProjectCover } from "../ui/ProjectCover";
+import { ProjectChip } from "../ui/ProjectChip";
 
 /** Only the fields the cover reads. */
 const BOARD = { id: "trace", title: "Nexus Hub", featured_image: null } as unknown as Project;
@@ -24,11 +24,10 @@ const VISUALS: Record<SectionId, () => React.ReactNode> = {
   foundations: () => (
     <div className="flex h-full">
       <div className="flex w-2/5 items-end gap-3 p-5 leading-none">
-        <span className="text-6xl font-semibold tracking-tight text-ink">Aa</span>
-        <span className="font-mono text-2xl text-ink-3">01</span>
+        <span className="font-trace text-6xl text-ink">Aa</span>
       </div>
       <div className="flex flex-1">
-        {["--surface-1", "--surface-2", "--surface-3", "--ink-3", "--ink-1", "--signal"].map((t) => (
+        {["--surface-2", "--ink-3", "--ink-1", "--gold", "--signal-fill", "--plate"].map((t) => (
           <span key={t} className="h-full flex-1" style={{ background: `var(${t})` }} />
         ))}
       </div>
@@ -46,9 +45,10 @@ const VISUALS: Record<SectionId, () => React.ReactNode> = {
       </div>
       <div className="flex items-center gap-2">
         <span className="chip">#typescript</span>
-        <span className="chip border-signal/35 bg-signal-soft text-signal">urgent</span>
+        <span className="pad" />
+        <span className="pad" data-filled="true" />
       </div>
-      <div className="flex h-9 w-full max-w-64 items-center rounded-[var(--radius-sm)] border border-line bg-surface-2 px-3 text-[13px] text-ink-3">
+      <div className="flex h-9 w-full max-w-64 items-center rounded-[var(--radius-sm)] border border-line bg-surface-2 px-3 text-[15px] text-ink-3">
         Ship the demo video
       </div>
     </div>
@@ -101,14 +101,18 @@ const VISUALS: Record<SectionId, () => React.ReactNode> = {
           />
         </g>
       ))}
-      <rect x="26" y="60" width="48" height="30" rx="4" fill="var(--signal-soft)" stroke="var(--signal)" />
+      <rect x="26" y="60" width="48" height="30" rx="4" fill="var(--plate)" stroke="var(--plate)" />
       {[22, 60, 98].map((y) => (
         <rect key={y} x="162" y={y} width="48" height="30" rx="4" fill="var(--surface-2)" stroke="var(--line-strong)" />
       ))}
     </svg>
   ),
 
-  micro: () => <ProjectCover project={BOARD} />,
+  micro: () => (
+    <div className="absolute inset-x-8 -top-3 mx-auto max-w-80">
+      <ProjectChip project={BOARD} tasks={[]} />
+    </div>
+  ),
 
   responsive: () => (
     <div className="flex h-full items-end justify-center gap-3 px-6 pt-6">
@@ -131,11 +135,11 @@ const VISUALS: Record<SectionId, () => React.ReactNode> = {
 
   notifications: () => (
     <div className="grid h-full place-items-center px-6">
-      <div className="flex w-full max-w-64 items-center gap-3 rounded-[var(--radius-md)] border border-line-strong bg-surface-2 px-4 py-3 shadow-[var(--elevation-3)] transition-transform duration-300 ease-out group-hover:-translate-y-1 motion-reduce:transition-none">
-        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[var(--success)] text-surface-0">
+      <div className="flex w-full max-w-64 items-center gap-3 cut border border-line-strong bg-surface-2 px-4 py-3 shadow-[var(--elevation-3)] transition-transform duration-300 ease-out group-hover:-translate-y-1 motion-reduce:transition-none">
+        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-gold text-gold-ink">
           <Check className="h-3 w-3" strokeWidth={3} />
         </span>
-        <span className="flex-1 text-[13px] text-ink">Project saved</span>
+        <span className="flex-1 text-[15px] text-ink">Project saved</span>
         <ArrowRight className="h-3.5 w-3.5 text-ink-3" />
       </div>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * DESIGN SYSTEM — a Storybook-style library of what NexusHub is made of.
+ * DESIGN SYSTEM: a Storybook-style library of what NexusHub is made of.
  *
  * The overview keeps the tab's eight original sections. Picking one opens the
  * workbench: the live component on a canvas you can resize, controls for its
@@ -38,7 +38,7 @@ export default function DesignSystemHub() {
 
   return (
     <div className="page">
-      <PageHeader title="DESIGN_SYSTEM" path={found ? `~/design/${found.section.id}` : "~/design"} />
+      <PageHeader title="DESIGN_SYSTEM" path="Every part of NexusHub, live. Change it, resize it, copy the code." />
 
       <div className="lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-8">
         <aside className="hidden lg:block">
@@ -78,8 +78,8 @@ function Overview() {
           >
             <SectionVisual id={s.id} />
             <div className="p-5">
-              <h2 className="text-base font-semibold text-ink">{s.title}</h2>
-              <p className="mt-1 text-sm text-ink-2">{s.summary}</p>
+              <h2 className="font-trace text-[23px] leading-tight text-ink">{s.title}</h2>
+              <p className="mt-1.5 text-ink-2">{s.summary}</p>
             </div>
           </StoryLink>
         </li>
@@ -113,8 +113,8 @@ function Workbench({ story, component }: Found) {
   return (
     <article>
       <header className="mb-5">
-        <h2 className="text-xl font-semibold tracking-tight text-ink">{component.name}</h2>
-        <p className="mt-1 max-w-[65ch] text-[15px] text-ink-2">{story.description ?? component.description}</p>
+        <h2 className="title text-ink">{component.name}</h2>
+        <p className="mt-1.5 max-w-[65ch] text-ink-2">{story.description ?? component.description}</p>
         {component.stories.length > 1 && (
           <div className="segmented mt-4" role="group" aria-label="Examples">
             {component.stories.map((s) => (

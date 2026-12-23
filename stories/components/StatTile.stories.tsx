@@ -9,15 +9,14 @@ const meta: Meta<typeof StatTile> = {
   argTypes: {
     label: { control: "text", description: "Two words at most" },
     value: { control: "text", description: "The number, already formatted" },
-    icon: iconArg("Turns red when the tile is hovered"),
+    icon: iconArg("Sits beside the label"),
     accent: { control: "boolean", description: "Red value. One per row at most" },
     loading: { control: "boolean", description: "Shows a placeholder of the same height" },
-    hint: { control: false, table: { disable: true } },
   },
   parameters: {
     layout: "centered",
     source: { name: "StatTile", from: "@/app/components/ui/kit" },
-    docs: { description: { component: "One number and what it counts. Used for every readout on the site." } },
+    docs: { description: { component: "One number wired to what it counts. Use it only where a sentence can't say it." } },
   },
   render: (args) => (
     <div className="w-60">

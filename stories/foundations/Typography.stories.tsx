@@ -1,3 +1,4 @@
+import { TraceText } from "@/app/components/ui/TraceText";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /** A type style shown at its real size, with the class that produces it. */
@@ -5,7 +6,7 @@ function Specimen({ name, className, sample }: { name: string; className: string
   return (
     <div className="border-b border-line py-5 last:border-0">
       <p className={className}>{sample}</p>
-      <p className="mt-2 font-mono text-xs text-ink-3">{name}</p>
+      <p className="mt-2 font-mono text-[14.5px] text-ink-3">{name}</p>
     </div>
   );
 }
@@ -22,7 +23,7 @@ const meta: Meta<TypeArgs> = {
     layout: "padded",
     docs: {
       description: {
-        component: "Geist is for reading and controls. IBM Plex Mono is the terminal voice: titles, labels and data.",
+        component: "NexusHub Trace is our own face, drawn like traces on a board: only straight lines and 45 degree turns. Atkinson Hyperlegible carries everything you read.",
       },
     },
   },
@@ -30,30 +31,43 @@ const meta: Meta<TypeArgs> = {
 export default meta;
 type Story = StoryObj<TypeArgs>;
 
-export const __namedExportsOrder = ["Reading", "Terminal"];
+export const __namedExportsOrder = ["Trace", "Reading", "Weights"];
 
-export const Reading: Story = {
-  parameters: { code: ({ sample }: { sample: string }) => `<h1 className="display text-ink">${sample}</h1>` },
+export const Trace: Story = {
+  parameters: { code: ({ sample }: { sample: string }) => `<h1 className="display">\n  <TraceText draw>${sample}</TraceText>\n</h1>` },
   render: ({ sample }) => (
     <div className="mx-auto max-w-3xl">
       <Specimen name=".display" className="display text-ink" sample={sample} />
       <Specimen name=".title" className="title text-ink" sample={sample} />
-      <Specimen name="text-lg font-semibold" className="text-lg font-semibold text-ink" sample={sample} />
-      <Specimen name="text-[15px] text-ink-2" className="text-[15px] leading-relaxed text-ink-2" sample={sample} />
-      <Specimen name="text-xs text-ink-3" className="text-xs text-ink-3" sample={sample} />
+      <Specimen name="font-trace text-[23px]" className="font-trace text-[23px] text-ink" sample="PROJECT_REPOSITORY 0123456789" />
+      <Specimen name="font-trace" className="break-words font-trace text-[clamp(26px,5vw,40px)] leading-snug text-ink" sample="ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 & ? ! # @ + =" />
     </div>
   ),
 };
 
-export const Terminal: Story = {
-  args: { sample: "SYSTEM_MAP 0123456789" },
-  parameters: { code: ({ sample }: { sample: string }) => `<h2 className="font-mono text-2xl">${sample}</h2>` },
+export const Reading: Story = {
+  parameters: { code: ({ sample }: { sample: string }) => `<p className="text-ink-2">${sample}</p>` },
   render: ({ sample }) => (
     <div className="mx-auto max-w-3xl">
-      <Specimen name="font-mono text-2xl font-medium" className="font-mono text-2xl font-medium tracking-tight text-ink" sample={sample} />
-      <Specimen name="font-mono text-[22px] tabular-nums" className="font-mono text-[22px] tabular-nums tracking-tight text-ink" sample={sample} />
-      <Specimen name="font-mono text-xs" className="font-mono text-xs text-ink-2" sample={sample} />
-      <Specimen name=".eyebrow" className="eyebrow" sample={sample} />
+      <Specimen name="text-[19px]" className="text-[19px] leading-relaxed text-ink" sample={sample} />
+      <Specimen name="font-semibold" className="font-semibold text-ink" sample={sample} />
+      <Specimen name="text-ink-2" className="text-ink-2" sample={sample} />
+      <Specimen name="text-[15px]" className="text-[15px] text-ink-2" sample={sample} />
+      <Specimen name="font-mono" className="font-mono text-[15px] text-ink-2" sample="Begin_Tour() 0O 1lI" />
+    </div>
+  ),
+};
+
+/** The same strokes at any width: the title is drawn as lines, not set as text. */
+export const Weights: Story = {
+  parameters: { code: "<TraceText weight={104} draw>NEXUSHUB</TraceText>" },
+  render: () => (
+    <div className="mx-auto grid max-w-3xl gap-8 text-[clamp(38px,9vw,84px)] leading-none text-ink">
+      {[44, 80, 124].map((w, i) => (
+        <TraceText key={w} weight={w} draw delay={i * 200} signalFrom={5}>
+          NEXUSHUB
+        </TraceText>
+      ))}
     </div>
   ),
 };

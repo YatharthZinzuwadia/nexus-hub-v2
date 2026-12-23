@@ -19,8 +19,8 @@ export const Gutters: StoryObj = {
       <div className="page">
         <div className="grid min-h-64 place-items-center border-x border-signal bg-background p-6 text-center">
           <div>
-            <code className="text-[13px] text-ink">.page</code>
-            <p className="mt-2 text-sm text-ink-2">Content lives here, up to 1560px wide.</p>
+            <code className="text-[15px] text-ink">.page</code>
+            <p className="mt-2 text-[15px] text-ink-2">Content lives here, up to 1560px wide.</p>
           </div>
         </div>
       </div>

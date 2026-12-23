@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { FolderGit2 } from "lucide-react";
-import { ProjectCover } from "@/app/components/ui/ProjectCover";
-import { sampleProject } from "../shared";
+import { Magnetic } from "@/app/components/ui/Magnetic";
+import { ProjectChip } from "@/app/components/ui/ProjectChip";
+import { sampleProject, sampleTasks } from "../shared";
 
 const meta: Meta = {
   title: "Micro-Interactions/Hover",
@@ -13,16 +14,16 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-export const __namedExportsOrder = ["EdgeGlow", "Lift", "LiveTrace"];
+export const __namedExportsOrder = ["CopperEdge", "Lift", "PinPower", "Magnet"];
 
-export const EdgeGlow: Story = {
+export const CopperEdge: Story = {
   parameters: {
     code: '<div className="panel spot">…</div>',
-    docs: { description: { story: "A red light follows the pointer around the card's edge. Move across it slowly." } },
+    docs: { description: { story: "The card's outline turns to bare copper near the pointer. Move across it slowly." } },
   },
   render: () => (
     <div className="panel spot grid h-44 w-80 max-w-full place-items-center p-6 text-center">
-      <p className="text-sm text-ink-2">Move along my edge</p>
+      <p className="text-[15px] text-ink-2">Move along my edge</p>
     </div>
   ),
 };
@@ -36,21 +37,35 @@ export const Lift: Story = {
     <button type="button" className="card-link panel flex w-80 max-w-full items-center gap-4 p-5 text-left">
       <FolderGit2 className="h-5 w-5 shrink-0 text-signal" />
       <span>
-        <span className="block text-sm font-medium text-ink">Projects</span>
-        <span className="block text-[13px] text-ink-2">7 repos, 3 live</span>
+        <span className="block text-[15px] font-medium text-ink">Projects</span>
+        <span className="block text-[15px] text-ink-2">7 repos, 3 live</span>
       </span>
     </button>
   ),
 };
 
-export const LiveTrace: Story = {
+export const PinPower: Story = {
   parameters: {
-    code: '<div className="group">\n  <ProjectCover project={project} />\n</div>',
-    docs: { description: { story: "Power runs from the edge of the board to the chip, then its light comes on." } },
+    code: '<button type="button">\n  <ProjectChip project={project} tasks={tasks} />\n</button>',
+    docs: { description: { story: "Power runs round the chip from pin to pin. Point at a pin to read its task." } },
   },
   render: () => (
-    <div className="group h-40 w-[400px] max-w-full overflow-hidden rounded-[var(--radius-md)] border border-line">
-      <ProjectCover project={sampleProject} />
-    </div>
+    <button type="button" className="group w-[340px] max-w-full text-left">
+      <ProjectChip project={sampleProject} tasks={sampleTasks} />
+    </button>
+  ),
+};
+
+export const Magnet: Story = {
+  parameters: {
+    code: '<Magnetic>\n  <button className="btn btn-primary btn-lg">Begin_Tour()</button>\n</Magnetic>',
+    docs: { description: { story: "Leans toward the pointer and springs home. For the one main button on a page." } },
+  },
+  render: () => (
+    <Magnetic>
+      <button type="button" className="btn btn-primary btn-lg font-mono">
+        Begin_Tour()
+      </button>
+    </Magnetic>
   ),
 };

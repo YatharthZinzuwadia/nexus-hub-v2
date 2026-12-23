@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * CANVAS — the live story in a frame you can resize.
+ * CANVAS: the live story in a frame you can resize.
  *
  * The frame is a real page (/design-preview), so breakpoints, dialogs and
  * toasts react to the frame's width, not the window's. A width that doesn't
@@ -10,8 +10,8 @@
  */
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { ExternalLink, Laptop, Maximize, Moon, RotateCcw, Smartphone, Sun, Tablet, type LucideIcon } from "lucide-react";
-import { useThemeStore } from "@/lib/store/theme-store";
+import { ExternalLink, Laptop, Maximize, RotateCcw, Smartphone, Tablet, type LucideIcon } from "lucide-react";
+import { MASKS, useThemeStore } from "@/lib/store/theme-store";
 import type { Args } from "@/lib/design/csf";
 import { isLibraryMessage, type PreviewTheme, type RenderMessage } from "@/lib/design/messages";
 
@@ -107,13 +107,26 @@ export default function Canvas({ storyId, title, args, onEvent }: CanvasProps) {
             </ToolButton>
           ))}
         </div>
-        <span className="px-2 font-mono text-xs tabular-nums text-ink-3">
+        <span className="px-2 font-mono text-[14.5px] tabular-nums text-ink-3">
           {Math.round(shown)}px{scale < 0.995 && ` at ${Math.round(scale * 100)}%`}
         </span>
         <div className="ml-auto flex items-center gap-1">
-          <ToolButton label={theme === "dark" ? "Preview in light" : "Preview in dark"} onClick={() => setOwnTheme(theme === "dark" ? "light" : "dark")}>
-            {theme === "dark" ? <Sun /> : <Moon />}
-          </ToolButton>
+          {/* The canvas can wear another board colour than the site */}
+          <div role="group" aria-label="Preview board colour" className="mr-1 flex">
+            {MASKS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setOwnTheme(m.id)}
+                aria-pressed={theme === m.id}
+                aria-label={`Preview on a ${m.label.toLowerCase()} board`}
+                title={`${m.label} board`}
+                className="grid h-10 w-8 place-items-center pointer-coarse:h-11"
+              >
+                <span data-theme={m.id} className={`block h-4 w-4 rounded-[2px] bg-surface-0 outline-solid outline-offset-1 ${theme === m.id ? "outline-2 outline-gold" : "outline-1 outline-line-strong"}`} />
+              </button>
+            ))}
+          </div>
           <ToolButton label="Replay from the start" onClick={() => setRun((r) => r + 1)}>
             <RotateCcw />
           </ToolButton>
@@ -134,7 +147,7 @@ export default function Canvas({ storyId, title, args, onEvent }: CanvasProps) {
         ref={stage}
         className="relative h-[min(62dvh,460px)] overflow-hidden bg-surface-0 lg:h-[clamp(320px,calc(100dvh-500px),760px)] 2xl:h-[clamp(360px,calc(100dvh-334px),1100px)]"
       >
-        {width !== null && <div className="dot-field absolute inset-0 opacity-60" aria-hidden />}
+        {width !== null && <div className="absolute inset-0 bg-surface-3" aria-hidden />}
         <iframe
           ref={frame}
           src={src}
@@ -163,7 +176,7 @@ export default function Canvas({ storyId, title, args, onEvent }: CanvasProps) {
           style={{ left: `min(calc(50% + ${(shown * scale) / 2}px), calc(100% - ${HANDLE}px))` }}
         >
           <span
-            className={`h-10 w-1 rounded-full transition-colors ${dragging ? "bg-signal" : "bg-line-strong group-hover/handle:bg-signal"}`}
+            className={`h-10 w-1 rounded-full transition-colors ${dragging ? "bg-gold" : "bg-ink-3 group-hover/handle:bg-gold"}`}
           />
         </div>
       </div>

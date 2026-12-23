@@ -6,7 +6,7 @@ import type { BoardModule } from "@/app/components/3d/MotherboardScene";
 // three.js loads only when one of these stories is opened
 const MotherboardScene = dynamic(() => import("@/app/components/3d/MotherboardScene"), {
   ssr: false,
-  loading: () => <p className="grid h-full place-items-center bg-black font-mono text-xs text-white/60">Loading the board…</p>,
+  loading: () => <p className="grid h-full place-items-center text-ink-2">Loading the board…</p>,
 });
 
 /** The dashboard's board: same modules, same places. */
