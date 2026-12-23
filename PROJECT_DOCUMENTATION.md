@@ -142,7 +142,7 @@ non-orbiting view that never traps page scroll.
 
 ### Version Information
 
-- **Version**: v2.1.0
+- **Version**: v3.0.0 (the circuit board redesign)
 - **Build**: 20251213
 - **Framework**: Next.js 16.0.10
 - **React**: 19.2.1
