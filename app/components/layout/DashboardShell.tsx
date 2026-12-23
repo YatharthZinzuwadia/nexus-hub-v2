@@ -315,7 +315,7 @@ function useNavDetails(open: boolean): Record<string, string> {
 
 function TabBar({ pathname, moreOpen, onMore }: { pathname: string; moreOpen: boolean; onMore: () => void }) {
   const elsewhere = !TAB_ITEMS.some((i) => isActive(pathname, i.href));
-  const slot = "relative flex h-[var(--tabbar-h)] w-full flex-col items-center gap-1 pt-2.5 text-[12.5px] font-semibold leading-none transition-transform active:scale-95";
+  const slot = "relative flex h-[var(--tabbar-h)] w-full flex-col items-center gap-1 pt-2.5 text-[12.5px] max-[359px]:text-[11.5px] font-semibold leading-none transition-transform active:scale-95";
   /** The contact runs off the bottom of the screen, under the home indicator */
   const contact = (on: boolean) => (
     <span className={`absolute -bottom-10 top-[54px] w-9 rounded-t-[2px] transition-colors ${on ? "bg-gold" : "bg-gold-deep"}`} aria-hidden />

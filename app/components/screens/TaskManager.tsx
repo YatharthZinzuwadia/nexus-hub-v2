@@ -38,7 +38,7 @@ export default function TaskManager(_props: TaskManagerProps) {
   const { user } = useAuthStore();
   const qc = useQueryClient();
   const key = ["tasks", user?.id];
-  const { data: tasks = [], isLoading } = useQuery({
+  const { data: tasks = [], isPending: isLoading } = useQuery({
     queryKey: key,
     queryFn: () => getTasks(user!.id),
     enabled: !!user,
@@ -145,7 +145,7 @@ export default function TaskManager(_props: TaskManagerProps) {
         path={summary}
         actions={
           <>
-            <label className="relative block min-w-0 flex-1 md:w-56 md:flex-none">
+            <label className="relative block w-full sm:w-56">
               <span className="sr-only">Search tasks</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search or #tag" className="field pl-9" />
@@ -222,7 +222,7 @@ export default function TaskManager(_props: TaskManagerProps) {
                 <header className="relative mb-4 flex h-10 items-center">
                   <span className={`pad transition-colors ${isDrop ? "" : "!border-ink-3"}`} data-filled={isDrop} aria-hidden />
                   <h2 id={`col-${col.id}`} className="ml-2.5 bg-surface-0 px-2 font-trace text-[21px] leading-none text-ink">
-                    {col.label} <span className="text-ink-3">{items.length}</span>
+                    {col.label} {!isLoading && <span className="text-ink-3">{items.length}</span>}
                   </h2>
                   <button
                     type="button"

@@ -22,9 +22,9 @@ export default function CoPilot() {
     onError: (err) => console.error("Chatbot error:", err),
   });
 
-  // Follow the conversation, but leave a fresh page at its top
+  // Follow the conversation, but leave the greeting at the top of the page
   useEffect(() => {
-    if (messages.length > 1) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    if (messages.length > 2) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
   const send = async () => {

@@ -171,7 +171,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
     }
   };
 
-  const loading = profileQuery.isLoading;
+  const loading = profileQuery.isPending;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const summary = editing
     ? "The card shows your changes as you type. They are kept when you save."
@@ -407,7 +407,7 @@ export default function ProfileScreen({ onNavigate }: ProfileScreenProps) {
             )}
 
             <Part title="Lately" id="pf-activity">
-              {activityQuery.isLoading ? (
+              {activityQuery.isPending ? (
                 <div className="space-y-3">
                   {[0, 1, 2].map((i) => (
                     <div key={i} className="skeleton h-6 w-full" />

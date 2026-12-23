@@ -49,6 +49,7 @@ export function useWorkspace(enabled = true) {
     storageLimit: storageQ.data?.quota_bytes ?? 0,
     /** True until tasks and projects have both arrived */
     loading: !tasksQ.isFetched || !projectsQ.isFetched,
-    storageLoading: !storageQ.isFetched,
+    /** Also true after a failed read: no figure beats a wrong "0 KB" */
+    storageLoading: !storageQ.data,
   };
 }

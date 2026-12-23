@@ -86,11 +86,13 @@ const DIVE_MS = 620;
 /** What changes with the solder mask. Parts, cables and lights stay the same. */
 const MASK_LOOK: Record<
   Mask,
-  { page: string; ground: string; copper: string; copperOpacity: number; mirror: number; metal: number; bloom: number; vignette: number; ambient: number; etch: string }
+  { page: string; ground: string; copper: string; copperOpacity: number; mirror: number; metal: number; bloom: number; vignette: number; ambient: number; etch: string; fog: [near: number, far: number] }
 > = {
-  dark: { page: "#070505", ground: "#080808", copper: "#5e3f22", copperOpacity: 0.5, mirror: 60, metal: 0.9, bloom: 0.5, vignette: 0.9, ambient: 5, etch: "#b9b2a8" },
-  red: { page: "#1c0405", ground: "#3d0608", copper: "#7d1a14", copperOpacity: 0.85, mirror: 26, metal: 0.9, bloom: 0.62, vignette: 0.82, ambient: 5, etch: "#cfc4b8" },
-  light: { page: "#e9e7e2", ground: "#e4e1db", copper: "#9c958a", copperOpacity: 0.55, mirror: 2, metal: 0.45, bloom: 1.05, vignette: 0.16, ambient: 5.5, etch: "#cfc9be" },
+  dark: { page: "#070505", ground: "#080808", copper: "#5e3f22", copperOpacity: 0.5, mirror: 60, metal: 0.9, bloom: 0.5, vignette: 0.9, ambient: 5, etch: "#b9b2a8", fog: [25, 80] },
+  red: { page: "#1c0405", ground: "#3d0608", copper: "#7d1a14", copperOpacity: 0.85, mirror: 26, metal: 0.9, bloom: 0.62, vignette: 0.82, ambient: 5, etch: "#cfc4b8", fog: [25, 80] },
+  // The ground is darker than it looks here: ambient light lifts it to near white,
+  // and a paler one would pass the bloom threshold and wash out the parts
+  light: { page: "#e9e7e2", ground: "#b1aea7", copper: "#8a6424", copperOpacity: 0.7, mirror: 0.8, metal: 0.2, bloom: 1.8, vignette: 0.08, ambient: 4.6, etch: "#cfc9be", fog: [36, 110] },
 };
 
 const GOLD = "#d9b45f";
@@ -902,7 +904,7 @@ export default function MotherboardScene({
         {diving && <Dive target={diving.at} onArrive={arrive} />}
 
         <color attach="background" args={[look.page]} />
-        <fog attach="fog" args={[look.page, 25 + fogShift, 80 + fogShift]} />
+        <fog attach="fog" args={[look.page, look.fog[0] + fogShift, look.fog[1] + fogShift]} />
 
         <ambientLight intensity={look.ambient} />
         <directionalLight position={[10, 20, 5]} intensity={0.6} color="#ffffff" castShadow shadow-bias={-0.0001} />

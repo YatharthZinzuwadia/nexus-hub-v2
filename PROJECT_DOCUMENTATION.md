@@ -14,8 +14,55 @@
 10. [Key Features](#key-features)
 11. [Development Setup](#development-setup)
 
-> **Read first:** the [December 2026 polish pass](#december-2026-polish-pass) section below
-> supersedes older notes in this file about routing, styling and the 3D scene.
+> **Read first:** the [circuit board redesign](#the-interface-is-the-circuit-board) and the
+> [December 2026 polish pass](#december-2026-polish-pass) sections below supersede older notes in this file about routing, styling and the 3D scene.
+
+---
+
+## The interface is the circuit board
+
+The visual language since 23 December 2026. Where it differs from the polish pass below, this wins.
+
+**The idea.** The app is one board. The 3D motherboard is the map, the navigation rail is the edge
+connector that plugs into it, projects are chips, tasks are solder pads, storage is a memory die and
+the profile is a bare board. Nothing on screen is decoration that pretends to be data.
+
+**Rules for new screens**
+
+1. One red `.plate` per screen, on the thing that matters now. Never two.
+2. Gold (`--gold`) means a contact: nav fingers, pins, pads, checkboxes, the tab you're on.
+3. The header's `path` is one true sentence ("8 open, 2 late, 2 done"), not a row of stat tiles.
+4. A trace only joins two things that are really linked.
+5. Corners are cut at pin 1 (`.cut`, size in `--cut`), not rounded.
+6. An empty list shows the footprint of the missing part (`EmptyState`).
+7. Dialogs and menus use `.material`, which is always solid, and need `relative` to sit above `.scrim`.
+
+**Masks.** A theme is the board's solder mask: `dark` (black, default), `red`, `light` (white). All
+tokens are in `app/globals.css` under `[data-theme]`. `.plate` swaps the ink and surface tokens for
+everything inside it, which works because the Tailwind colours are declared with `@theme inline`.
+The 3D scene reads the same choice from `MASK_LOOK` in `MotherboardScene.tsx`.
+
+**Type.** Titles use NexusHub Trace, a typeface drawn for this project from 0, 45 and 90 degree
+strokes, the only angles a trace may turn. Glyphs live in `lib/type/trace-glyphs.json`; run
+`python3 scripts/build-trace-font.py` after changing one. `TraceText` draws the same strokes live.
+Reading text is Atkinson Hyperlegible Next, code is Atkinson Hyperlegible Mono (`app/fonts.ts`).
+
+**Board parts**
+
+| Part | File | Shows |
+| --- | --- | --- |
+| Routed background | `lib/board/route.ts`, `components/board/BoardField.tsx` | The same board on every page; copper lights up near the pointer |
+| Project chip | `components/ui/ProjectChip.tsx` | One pin per task: gold open, red late, dim done |
+| Memory die | `components/board/MemoryDie.tsx` | Files as areas in proportion to their size |
+| Board card | `components/ui/BoardCard.tsx` | Profile, with each skill wired to an edge contact |
+| Layer stack | `components/onboarding/LayerStack.tsx` | The tour: the board comes apart into its four layers |
+| Agent build | `components/effects/AgentBuild.tsx` | Swarms assembling a screen on its first visit |
+
+(paths are under `app/`, except `lib/`)
+
+**Screens that became real.** `/analytics` plots tasks finished per week from task data. `/calendar`
+is a month you can drag tasks around in. `/config` sets the mask and three switches kept in
+`theme-store` (`lamp`, `build`, `drift`).
 
 ---
 

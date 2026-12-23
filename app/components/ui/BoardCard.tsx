@@ -60,6 +60,10 @@ export function BoardCard({ name, handle, role, location, skills, photo }: Board
   const shown = skills.slice(0, shape.contacts);
   const traces = wires(shape, shown.length);
   const { socket } = shape;
+  // The name steps down until its longest unbroken word clears the portrait
+  // (a traced letter is about 0.62em wide), then wraps between words
+  const longest = Math.max(1, ...name.split(/\s+/).map((word) => word.length));
+  const nameSize = Math.min(name.length > 16 ? shape.name * 0.76 : shape.name, (socket.x - 50) / (longest * 0.62));
   const u = (n: number) => `calc(${n} * var(--u))`;
 
   // Written straight to CSS variables: a pointer move never re-renders React
@@ -102,8 +106,7 @@ export function BoardCard({ name, handle, role, location, skills, photo }: Board
         </div>
 
         <div className="absolute" style={{ left: u(30), top: u(40), width: u(socket.x - 50) }}>
-          {/* Long names step down in size before they have to wrap */}
-          <h2 className="leading-[1.12] text-plate-ink" style={{ fontSize: u(name.length > 16 ? shape.name * 0.76 : shape.name) }}>
+          <h2 className="leading-[1.12] text-plate-ink [overflow-wrap:anywhere]" style={{ fontSize: u(nameSize) }}>
             <TraceText>{name}</TraceText>
           </h2>
           <div className="font-medium leading-[1.45] text-plate-ink-2" style={{ fontSize: u(shape.text), marginTop: u(10) }}>

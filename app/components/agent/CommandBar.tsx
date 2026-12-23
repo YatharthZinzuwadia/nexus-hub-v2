@@ -212,7 +212,7 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
         role="dialog"
         aria-modal="true"
         aria-label="Command bar"
-        className="material flex h-[100dvh] w-full flex-col overflow-hidden sm:h-auto sm:max-h-[min(560px,76dvh)] sm:max-w-[640px] sm:cut sm:border"
+        className="material relative flex h-[100dvh] w-full flex-col overflow-hidden sm:h-auto sm:max-h-[min(560px,76dvh)] sm:max-w-[640px] sm:cut sm:border"
       >
         <div className="flex items-center gap-3 border-b border-line px-4 pt-[max(0px,env(safe-area-inset-top))] sm:pt-0">
           <SearchIcon width={21} height={21} className="shrink-0 text-ink-3" />

@@ -105,7 +105,7 @@ export default function LoginPage() {
             <label htmlFor="password" className="field-label">
               Password
             </label>
-            <button type="button" onClick={handleReset} className="-mt-1 mb-0.5 min-h-8 text-[15px] text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink">
+            <button type="button" onClick={handleReset} className="-mt-1 mb-0.5 min-h-9 text-[15px] text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink">
               Forgot it?
             </button>
           </div>

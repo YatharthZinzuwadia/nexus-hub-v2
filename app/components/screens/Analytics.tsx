@@ -51,7 +51,9 @@ export default function Analytics() {
   const finished = weeks.reduce((n, w) => n + w.done.length, 0);
   const summary = loading
     ? "Reading your tasks…"
-    : `${count(finished, "task")} finished in the last ${WEEKS} weeks. ${open.length} still open${overdue.length ? `, ${overdue.length} of them late` : ""}.`;
+    : tasks.length === 0
+      ? "How much gets finished, week by week."
+      : `${count(finished, "task")} finished in the last ${WEEKS} weeks. ${open.length} still open${overdue.length ? `, ${overdue.length} of them late` : ""}.`;
 
   const rows = useMemo(() => {
     const byProject = projects.map((p) => ({ id: p.id, title: p.title, tasks: tasks.filter((t) => t.project_id === p.id) }));

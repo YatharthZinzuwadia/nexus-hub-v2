@@ -73,8 +73,8 @@ export function PageHeader({ title, path, actions, children }: PageHeaderProps) 
   useEffect(() => void drawnTitles.add(title), [title]);
   return (
     <header className="mb-7 md:mb-9">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between md:gap-8">
-        <div className="min-w-0" data-build>
+      <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-x-8">
+        <div className="min-w-0 md:flex-1 md:basis-[28rem]" data-build>
           <h1 data-trace-target className="w-fit max-w-full text-[clamp(1.625rem,0.95rem+2.6vw,2.875rem)] leading-[1.15] text-ink">
             <TraceText draw={draw}>{title}</TraceText>
           </h1>
@@ -365,7 +365,7 @@ function DialogInner({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={`material dialog-stagger flex max-h-[min(92dvh,900px)] w-full flex-col overflow-hidden outline-none [--cut:20px] cut ${SIZE[size]}`}
+        className={`material dialog-stagger relative flex max-h-[min(92dvh,900px)] w-full flex-col overflow-hidden outline-none [--cut:20px] cut ${SIZE[size]}`}
         style={{ paddingBottom: phone ? "var(--safe-bottom)" : undefined }}
         initial={sheet ? { y: "100%" } : { opacity: 0, scale: 0.97, y: 6 }}
         animate={sheet ? { y: 0 } : { opacity: 1, scale: 1, y: 0 }}

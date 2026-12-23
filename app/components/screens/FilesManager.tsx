@@ -341,7 +341,7 @@ export default function FilesManager(_props: FilesManagerProps) {
   /* ------------------------------------------------------------- render */
 
   const quota = quotaQuery.data;
-  const loading = filesQuery.isLoading;
+  const loading = filesQuery.isPending;
   const busyUpload = uploads.length > 0 && uploads.some((u) => !u.done);
   const here = trail[trail.length - 1];
 

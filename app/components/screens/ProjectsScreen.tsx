@@ -52,7 +52,7 @@ export default function ProjectsScreen(_props: ProjectsScreenProps) {
   const { user } = useAuthStore();
   const qc = useQueryClient();
   const key = ["projects", user?.id];
-  const { data: projects = [], isLoading, error } = useQuery({
+  const { data: projects = [], isPending: isLoading, error } = useQuery({
     queryKey: key,
     queryFn: () => getProjects(user!.id),
     enabled: !!user,

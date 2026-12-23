@@ -67,7 +67,8 @@
 /* ---------------------------------------------------------------------------
  * BLACK MASK (default)
  * ------------------------------------------------------------------------- */
-:root {
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
 
   --surface-0: oklch(0.155 0.006 35); /* the board */
@@ -104,7 +105,7 @@
   --info: oklch(0.76 0.09 235);
 
   /* Copper under the mask, for the drawn board behind every screen */
-  --trace: oklch(0.212 0.008 38);
+  --trace: oklch(0.2 0.008 38);
   --trace-lit: oklch(0.262 0.012 40);
 
   /* Behind the 3D board; MASK_LOOK in MotherboardScene uses the same value */
@@ -266,6 +267,10 @@
   /* The 3D board runs to the window's edge, the scrollbar's lane included */
   html:has([data-stage]) {
     background: var(--stage);
+  }
+  /* A dialog's scrim can't reach that lane, so the lane dims itself */
+  html:has([aria-modal="true"]) {
+    background: linear-gradient(var(--scrim), var(--scrim)), var(--surface-0);
   }
 
   body {
@@ -962,7 +967,7 @@
 .project-chip {
   --lead: 13px; /* how far a pin sticks out */
   --chip-ink: oklch(0.955 0.008 85);
-  --chip-ink-2: oklch(0.76 0.01 70);
+  --chip-ink-2: oklch(0.82 0.01 70);
   --pin-idle: color-mix(in oklch, var(--gold-deep) 62%, transparent);
   color: var(--chip-ink);
 }
@@ -1179,7 +1184,15 @@
   background: var(--gold);
   transform-origin: top;
   transform: rotateX(90deg);
-  transition: height 760ms var(--ease-out);
+  /* Closed, the posts would cut the stacked layers where they cross them */
+  visibility: hidden;
+  transition:
+    height 760ms var(--ease-out),
+    visibility 0s 400ms;
+}
+.layer-stack[data-open="true"] .layer-post {
+  visibility: visible;
+  transition-delay: 0s;
 }
 .onboarding-step {
   animation: step-in 420ms var(--ease-out);

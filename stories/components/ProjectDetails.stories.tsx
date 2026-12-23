@@ -1,8 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { ProjectDetailModal } from "@/app/components/ui/ProjectDetailModal";
 import type { ProjectStatus } from "@/lib/types/database";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Openable, overlayDocs } from "../openable";
-import { sampleProject } from "../shared";
+import { sampleProject, sampleTasks } from "../shared";
+
+// The task pins can be ticked, which needs a query client
+const queries = new QueryClient();
 
 interface DetailArgs {
   title: string;
@@ -32,17 +36,20 @@ const meta: Meta<DetailArgs> = {
     },
   },
   render: ({ onEdit, onDelete, ...fields }) => (
-    <Openable label="Open project">
-      {(open, close) => (
-        <ProjectDetailModal
-          project={{ ...sampleProject, ...fields }}
-          isOpen={open}
-          onClose={close}
-          onEdit={() => onEdit?.()}
-          onDelete={() => onDelete?.()}
-        />
-      )}
-    </Openable>
+    <QueryClientProvider client={queries}>
+      <Openable label="Open project">
+        {(open, close) => (
+          <ProjectDetailModal
+            project={{ ...sampleProject, ...fields }}
+            tasks={sampleTasks}
+            isOpen={open}
+            onClose={close}
+            onEdit={() => onEdit?.()}
+            onDelete={() => onDelete?.()}
+          />
+        )}
+      </Openable>
+    </QueryClientProvider>
   ),
 };
 export default meta;

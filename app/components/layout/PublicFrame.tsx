@@ -20,7 +20,10 @@ export default function PublicFrame({ children, topRight }: { children: React.Re
           <Logo />
         </Link>
         <div className="flex items-center gap-3 sm:gap-6">
-          <MaskSwitch />
+          {/* The narrowest phones have no room beside "Skip_Intro()" */}
+          <div className={topRight ? "max-[359px]:hidden" : ""}>
+            <MaskSwitch />
+          </div>
           {topRight}
         </div>
       </header>
