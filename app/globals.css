@@ -433,7 +433,7 @@
   }
   /* On the white and black masks --gold must stay bright on red */
   [data-theme="light"] .plate {
-    --gold: oklch(0.86 0.1 88);
+    --gold: oklch(0.88 0.095 88);
     --gold-deep: oklch(0.72 0.1 60);
   }
 
