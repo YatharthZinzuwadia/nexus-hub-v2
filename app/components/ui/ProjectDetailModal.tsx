@@ -125,7 +125,7 @@ export const ProjectDetailModal = ({ project, tasks = NO_TASKS, isOpen, onClose,
             </div>
           </div>
           <div>
-            <h3 className="font-trace text-[19px] text-ink">Tasks</h3>
+            <h3 className="head text-[17px] text-ink">Tasks</h3>
             {list.length === 0 ? (
               <p className="mt-1.5 text-ink-2">
                 No tasks yet. Pick this project when you add one on the{" "}

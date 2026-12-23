@@ -98,10 +98,10 @@ const MASK_LOOK: Record<
 const GOLD = "#d9b45f";
 const BOARD_WIDTH = 40;
 const BOARD_HEIGHT = 28;
-const RED = "#D81B1B";
+const RED = "#C4161A";
 const WHITE = "#E5E7EB";
 const WIRE_IDLE = "#4B5563";
-const BORDER = "#b91c1c";
+const BORDER = "#a3191b";
 const CENTRAL = "copilot";
 
 const mapPosTo3D = (x: number, y: number) =>
@@ -303,8 +303,8 @@ const CopperField = memo(function CopperField({ look, compact }: { look: (typeof
     ctx.scale(px / span, px / span);
     ctx.translate(span / 2 - WORLD.width / 2, span / 2 - WORLD.height / 2);
     ctx.strokeStyle = ctx.fillStyle = "#fff";
-    ctx.lineWidth = 3.6;
-    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.lineWidth = 2.8;
+    ctx.lineJoin = "miter";
     const { bundles, parts } = routeBoard();
     for (const b of bundles) {
       ctx.beginPath();
@@ -315,7 +315,7 @@ const CopperField = memo(function CopperField({ look, compact }: { look: (typeof
       ctx.stroke();
       for (const [x, y] of b.vias) {
         ctx.beginPath();
-        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.arc(x, y, 4.2, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -384,9 +384,10 @@ function useEtching(text: string) {
     const font = glyphs as unknown as Record<string, [number, ...[number, number][][]]>;
     const words = text.toUpperCase().split(" ");
     const widths = words.map((w) => Array.from(w).reduce((sum, c) => sum + (font[c]?.[0] ?? 0) + 170, -170));
-    const scale = Math.min(0.19, 400 / Math.max(...widths));
+    const scale = Math.min(0.125, 330 / Math.max(...widths));
     ctx.strokeStyle = "#fff";
-    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.lineCap = "butt";
+    ctx.lineJoin = "miter";
     words.forEach((word, row) => {
       let x = 56;
       const baseline = 74 + 700 * scale + row * 960 * scale;
@@ -402,8 +403,8 @@ function useEtching(text: string) {
     });
     // Pin 1 marker
     ctx.beginPath();
-    ctx.arc(74, 440, 15, 0, Math.PI * 2);
-    ctx.lineWidth = 7;
+    ctx.arc(70, 446, 10, 0, Math.PI * 2);
+    ctx.lineWidth = 4;
     ctx.stroke();
     const map = new THREE.CanvasTexture(canvas);
     map.anisotropy = 8;
@@ -641,7 +642,7 @@ function ChipLabel({
             </span>
           )}
         </button>
-        <span className={`block w-0.5 ${compact ? "h-4" : "h-9"} ${isHovered ? "bg-signal" : "bg-ink-3"}`} />
+        <span className={`block w-px ${compact ? "h-4" : "h-9"} ${isHovered ? "bg-signal" : "bg-ink-3"}`} />
       </div>
     </li>
   );

@@ -95,7 +95,7 @@ export default function MemoryDie({
       {/* Bond pads along the edges, where the wires attach */}
       <div className="flex justify-between py-1.5 pl-5" aria-hidden>
         {pads.map((i) => (
-          <span key={i} className="h-1.5 w-2.5 bg-gold" />
+          <span key={i} className="h-[5px] w-2 [background:var(--metal)]" />
         ))}
       </div>
       <ul className="relative h-[230px] sm:h-[190px]">
@@ -127,7 +127,7 @@ export default function MemoryDie({
       </ul>
       <div className="flex justify-between py-1.5 pl-5" aria-hidden>
         {pads.map((i) => (
-          <span key={i} className="h-1.5 w-2.5 bg-gold" />
+          <span key={i} className="h-[5px] w-2 [background:var(--metal)]" />
         ))}
       </div>
     </section>

@@ -68,8 +68,8 @@ function paint(canvas: HTMLCanvasElement, camera: { x: number; y: number }, dpr:
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
   ctx.translate(-left, -top);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "miter";
 
   const { board, lines } = getBoard();
   board.bundles.forEach((bundle, i) => {
@@ -77,22 +77,22 @@ function paint(canvas: HTMLCanvasElement, camera: { x: number; y: number }, dpr:
     if (!copper) {
       // A lit upper edge makes the trace look raised under the mask
       ctx.save();
-      ctx.translate(-0.7, -0.9);
+      ctx.translate(-0.4, -0.6);
       ctx.strokeStyle = inks.lit;
-      ctx.lineWidth = 3.4;
+      ctx.lineWidth = 1.9;
       ctx.stroke(lines[i]);
       ctx.restore();
     }
     ctx.strokeStyle = copper ? inks.goldDeep : inks.trace;
-    ctx.lineWidth = 3.4;
+    ctx.lineWidth = 1.9;
     ctx.stroke(lines[i]);
     for (const [x, y] of bundle.vias) {
       ctx.beginPath();
-      ctx.arc(x, y, 4.6, 0, Math.PI * 2);
+      ctx.arc(x, y, 3.6, 0, Math.PI * 2);
       ctx.fillStyle = copper ? inks.gold : inks.lit;
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(x, y, 2, 0, Math.PI * 2);
+      ctx.arc(x, y, 1.6, 0, Math.PI * 2);
       ctx.fillStyle = inks.page;
       ctx.fill();
     }
@@ -111,7 +111,7 @@ function paint(canvas: HTMLCanvasElement, camera: { x: number; y: number }, dpr:
     ctx.save();
     ctx.translate(part.x0 + 8, part.y0 + 8);
     ctx.strokeStyle = copper ? inks.goldDeep : inks.lit;
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(10, 0);
     ctx.lineTo(w, 0);

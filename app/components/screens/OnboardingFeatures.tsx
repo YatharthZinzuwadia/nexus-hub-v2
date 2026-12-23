@@ -9,7 +9,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import type { Layer } from "../onboarding/LayerStack";
 import { useTour } from "../onboarding/tour";
-import { TraceText } from "../ui/TraceText";
+import { Headline } from "../ui/Headline";
 
 /** Top layer first, the order they come off the board. */
 const PARTS: { id: Layer; title: string; body: string }[] = [
@@ -24,7 +24,7 @@ export default function OnboardingFeatures({ onNext }: { onNext: () => void }) {
   return (
     <>
       <h1 className="display text-ink">
-        <TraceText draw>Four layers, one board</TraceText>
+        <Headline draw>Four layers, one board</Headline>
       </h1>
       <ul className="mt-7 border-l-2 border-line-strong">
         {PARTS.map((part) => {
@@ -36,7 +36,7 @@ export default function OnboardingFeatures({ onNext }: { onNext: () => void }) {
                 aria-expanded={on}
                 aria-controls={`part-${part.id}`}
                 onClick={() => pick(part.id)}
-                className={`flex min-h-12 w-full items-center pl-7 text-left font-trace text-[clamp(1.25rem,1.1rem+0.6vw,1.6rem)] leading-tight transition-colors ${on ? "text-ink" : "text-ink-2 hover:text-ink"}`}
+                className={`flex min-h-12 w-full items-center pl-7 text-left head text-[clamp(1.25rem,1.1rem+0.6vw,1.6rem)] leading-tight transition-colors ${on ? "text-ink" : "text-ink-2 hover:text-ink"}`}
               >
                 <span className="pad absolute left-[-10px]" data-filled={on} aria-hidden />
                 {part.title}

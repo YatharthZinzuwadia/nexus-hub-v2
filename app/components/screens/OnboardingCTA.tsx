@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import GuestButton from "../ui/GuestButton";
-import { TraceText } from "../ui/TraceText";
+import { Headline } from "../ui/Headline";
 
 interface OnboardingCTAProps {
   onSignIn: () => void;
@@ -16,10 +16,10 @@ export default function OnboardingCTA({ onSignIn, onSignUp }: OnboardingCTAProps
   return (
     <>
       <h1 className="display text-ink">
-        <TraceText draw>Plug yourself in</TraceText>
+        <Headline draw>Choose how to start</Headline>
       </h1>
       <section aria-labelledby="guest" className="plate mt-7 p-6 sm:p-7">
-        <h2 id="guest" className="font-trace text-[23px] leading-tight">
+        <h2 id="guest" className="head text-[19px] leading-tight">
           Look around first
         </h2>
         <p className="mb-5 mt-2 max-w-[44ch] text-plate-ink-2">

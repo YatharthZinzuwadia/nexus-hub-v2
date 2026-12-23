@@ -21,7 +21,7 @@ import { formatSize, isOverdue, useWorkspace } from "@/lib/board/useWorkspace";
 import { dueText, nextUp, useMoveTask } from "@/lib/board/tasks";
 import type { BoardModule, SceneInset } from "../3d/MotherboardScene";
 import { SearchIcon } from "../ui/icons";
-import { TraceText } from "../ui/TraceText";
+import { Headline } from "../ui/Headline";
 import { useIsClient, useMediaQuery, usePhone } from "@/hooks/useMediaQuery";
 import type { Task } from "@/lib/types/database";
 
@@ -92,7 +92,7 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
       <header className={`pointer-events-none relative z-10 flex items-start justify-between gap-8 ${overlay}`}>
         <div className="min-w-0" data-build>
           <h1 data-trace-target className="w-fit text-[clamp(1.75rem,0.95rem+2.9vw,3.25rem)] leading-[1.12] text-ink">
-            <TraceText draw signalFrom={14}>{`Welcome back, ${name}`}</TraceText>
+            <Headline draw quietUntil={2}>{`Welcome back, ${name}`}</Headline>
           </h1>
           <p className="pointer-events-auto mt-2.5 max-w-[44ch] text-[17px] text-ink-2 sm:text-[19px]">
             <Standing loading={loading} open={open.length} overdue={overdue.length} active={activeProjects.length} projects={projects.length} />
@@ -206,7 +206,7 @@ function NextUp({ tasks, loading }: { tasks: Task[]; loading: boolean }) {
 
   return (
     <section aria-labelledby="next-title" className="plate px-5 pb-3 pt-5 shadow-[var(--elevation-3)]" data-build>
-      <h2 id="next-title" className="font-trace text-[24px] leading-tight">
+      <h2 id="next-title" className="head text-[20px] leading-tight">
         Next up
       </h2>
       {loading ? (
@@ -280,7 +280,7 @@ function Clock() {
     return () => window.clearInterval(id);
   }, []);
   return (
-    <time dateTime={now.toISOString()} className="block text-right font-trace text-ink">
+    <time dateTime={now.toISOString()} className="block text-right head text-ink">
       <span className="block whitespace-nowrap text-[26px] leading-none">
         {now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}
       </span>

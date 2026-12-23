@@ -28,7 +28,7 @@ export default function SystemConfig() {
       <PageHeader title="SYSTEM_CONFIG" path="Changes apply straight away and are kept in this browser." />
 
       <section aria-labelledby="colour" data-build>
-        <h2 id="colour" className="font-trace text-[23px] leading-tight text-ink">
+        <h2 id="colour" className="head text-[19px] leading-tight text-ink">
           Board colour
         </h2>
         <div role="group" aria-labelledby="colour" className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -44,7 +44,7 @@ export default function SystemConfig() {
                 className={`cut group relative h-[104px] overflow-hidden border bg-surface-0 text-left text-ink transition-colors sm:h-[190px] ${on ? "border-gold" : "border-line-strong hover:border-ink-3"}`}
               >
                 <MiniBoard />
-                <span className="absolute bottom-4 left-5 flex items-center gap-3 font-trace text-[23px] leading-none">
+                <span className="absolute bottom-4 left-5 flex items-center gap-3 head text-[19px] leading-none">
                   <span className="pad" data-filled={on} aria-hidden />
                   {mask.label}
                 </span>
@@ -56,7 +56,7 @@ export default function SystemConfig() {
 
       <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
         <section aria-labelledby="effects" data-build className="plate p-6 sm:p-8">
-          <h2 id="effects" className="font-trace text-[23px] leading-tight">
+          <h2 id="effects" className="head text-[19px] leading-tight">
             Effects
           </h2>
           <ul className="mt-3">
@@ -89,7 +89,7 @@ export default function SystemConfig() {
         </section>
 
         <section aria-labelledby="account" data-build className="panel p-6 sm:p-8">
-          <h2 id="account" className="font-trace text-[23px] leading-tight text-ink">
+          <h2 id="account" className="head text-[19px] leading-tight text-ink">
             Account
           </h2>
           <p className="mt-3 break-words text-ink-2">
@@ -112,17 +112,16 @@ export default function SystemConfig() {
 
 /** A corner of the board, painted in whichever mask surrounds it. */
 function MiniBoard() {
+  const rows = [0, 1, 2, 3, 4, 5, 6, 7];
+  // Eight leads a side; each trace leaves its lead and drops 45 degrees
+  const wires = rows.map((n) => `M196 ${39 + n * 7}H${150 - n * 7}l-24 24H-5M262 ${39 + n * 7}H${280 + n * 5}l24 -24H330`).join("");
+  const leads = rows.map((n) => `M190 ${39 + n * 7}h78`).join("");
   return (
     <svg viewBox="0 0 320 190" preserveAspectRatio="xMaxYMin slice" className="absolute inset-0 h-full w-full" fill="none" aria-hidden>
-      <g stroke="var(--trace-lit)" strokeWidth="4" strokeLinejoin="round">
-        <path d="M-5 24H92L116 48H192M-5 42H84L108 66H192M-5 60H76L100 84H192M325 38H292L282 48H268M325 66H268M325 94H292L282 84H268" />
-      </g>
-      <path d="M204 34H258V98H192V46Z" fill="var(--signal-fill)" />
-      <g fill="var(--gold)">
-        {[45, 63, 81].map((y) => (
-          <path key={y} d={`M180 ${y}h12v6h-12zM258 ${y}h12v6h-12z`} />
-        ))}
-      </g>
+      <path d={wires} stroke="var(--trace-lit)" strokeWidth="1.5" />
+      <path d={leads} stroke="var(--gold)" strokeWidth="2.6" />
+      <path d="M205 30H261V97H197V38Z" fill="oklch(0.16 0.004 40)" stroke="oklch(1 0 0 / 0.12)" strokeWidth="0.75" />
+      <path d="m216 57 6 6-6 6M226 71h8" stroke="oklch(0.62 0.17 27)" strokeWidth="1.8" />
     </svg>
   );
 }

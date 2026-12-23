@@ -14,9 +14,9 @@ const icon = (paths: string, name: string) => {
       height={24}
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth={1.5}
+      strokeLinecap="square"
+      strokeLinejoin="miter"
       aria-hidden
       {...props}
     >

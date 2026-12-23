@@ -42,10 +42,16 @@ tokens are in `app/globals.css` under `[data-theme]`. `.plate` swaps the ink and
 everything inside it, which works because the Tailwind colours are declared with `@theme inline`.
 The 3D scene reads the same choice from `MASK_LOOK` in `MotherboardScene.tsx`.
 
-**Type.** Titles use NexusHub Trace, a typeface drawn for this project from 0, 45 and 90 degree
-strokes, the only angles a trace may turn. Glyphs live in `lib/type/trace-glyphs.json`; run
+**Type.** Screen names, the logo and printed labels use NexusHub Trace, capitals only, a typeface drawn for this
+project from 0, 45 and 90 degree strokes with square ends. Glyphs live in `lib/type/trace-glyphs.json`; run
 `python3 scripts/build-trace-font.py` after changing one. `TraceText` draws the same strokes live.
-Reading text is Atkinson Hyperlegible Next, code is Atkinson Hyperlegible Mono (`app/fonts.ts`).
+Everything a person would say or read is Archivo: `.display`, `.title`, `.head`, and `Headline` for a
+sentence that rises in once. Code is IBM Plex Mono (`app/fonts.ts`).
+
+**Finish (v3.1).** The board should look machined, not drawn. Lines are 1 to 2px. Reds are deep and
+matte: `--plate` carries a slight fall of light, never a flat bright fill. Contacts use `--metal` and
+`--metal-rest`, which are lit from above, instead of flat gold. Cuts are 5 to 12px. Emphasis is weight
+560, not bold. A part in a picture has a lit top and shaded sides.
 
 **Board parts**
 
@@ -142,7 +148,7 @@ non-orbiting view that never traps page scroll.
 
 ### Version Information
 
-- **Version**: v3.0.0 (the circuit board redesign)
+- **Version**: v3.1.0
 - **Build**: 20251213
 - **Framework**: Next.js 16.0.10
 - **React**: 19.2.1

@@ -136,7 +136,7 @@ export default function CalendarScreen() {
       />
 
       <div className="mb-4 flex items-center gap-2">
-        <h2 className="mr-auto font-trace text-[25px] leading-tight text-ink" aria-live="polite">
+        <h2 className="mr-auto head text-[21px] leading-tight text-ink" aria-live="polite">
           {monthName}
         </h2>
         {offset !== 0 && (
@@ -175,7 +175,7 @@ export default function CalendarScreen() {
                 (list.length === 0 && !isToday) || outside ? "max-md:hidden" : "max-md:border-b max-md:border-line max-md:px-4 max-md:py-3"
               } ${over === day ? "outline-2 -outline-offset-2 outline-gold" : ""}`}
             >
-              <time dateTime={day} className={`font-trace text-[21px] leading-none ${outside ? "text-ink-3 opacity-55" : "text-ink"}`}>
+              <time dateTime={day} className={`head text-[18px] leading-none ${outside ? "text-ink-3 opacity-55" : "text-ink"}`}>
                 {d.getDate()}
                 <span className="ml-2 font-sans text-[15px] text-ink-2 md:sr-only">{d.toLocaleDateString(undefined, { weekday: "long" })}</span>
               </time>
@@ -187,7 +187,7 @@ export default function CalendarScreen() {
 
       {(undated.length > 0 || dragged) && (
         <section aria-labelledby="undated" className="mt-9" {...drop(null)}>
-          <h2 id="undated" className="font-trace text-[23px] leading-tight text-ink">
+          <h2 id="undated" className="head text-[19px] leading-tight text-ink">
             No date yet
           </h2>
           <p className="mt-1 hidden text-ink-2 md:block">Drag one onto a day.</p>

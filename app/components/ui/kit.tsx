@@ -75,10 +75,10 @@ export function PageHeader({ title, path, actions, children }: PageHeaderProps) 
     <header className="mb-7 md:mb-9">
       <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-x-8">
         <div className="min-w-0 md:flex-1 md:basis-[28rem]" data-build>
-          <h1 data-trace-target className="w-fit max-w-full text-[clamp(1.625rem,0.95rem+2.6vw,2.875rem)] leading-[1.15] text-ink">
+          <h1 data-trace-target className="w-fit max-w-full text-[clamp(1.5rem,1rem+1.7vw,2.25rem)] leading-[1.15] text-ink">
             <TraceText draw={draw}>{title}</TraceText>
           </h1>
-          {path && <p className="mt-2 max-w-[62ch] text-[17px] text-ink-2">{path}</p>}
+          {path && <p className="mt-2 max-w-[72ch] text-[17px] text-ink-2">{path}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2.5">{actions}</div>}
       </div>
@@ -155,7 +155,7 @@ export function StatTile({ label, value, icon: Icon, accent, loading, href }: St
       {loading ? (
         <span className="skeleton block h-9 w-20" />
       ) : (
-        <span className={`block whitespace-nowrap font-trace text-[34px] leading-[36px] ${accent ? "text-signal" : "text-ink"}`}>{value}</span>
+        <span className={`block whitespace-nowrap head text-[28px] leading-[36px] ${accent ? "text-signal" : "text-ink"}`}>{value}</span>
       )}
       <span className="mt-1.5 flex items-center gap-2 text-[15px] text-ink-2">
         {Icon && <Icon className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />}
@@ -165,7 +165,7 @@ export function StatTile({ label, value, icon: Icon, accent, loading, href }: St
   );
   // The trace on the left ends in a contact at the height of the number
   const cls = "relative block border-l-2 border-line-strong pb-1 pl-5";
-  const contact = <span className={`absolute -left-[7px] top-3 h-3 w-3 rounded-full border-[3px] bg-surface-0 ${accent ? "border-signal" : "border-gold"}`} aria-hidden />;
+  const contact = <span className={`absolute -left-[7px] top-3 h-3 w-3 rounded-full border-[1.75px] bg-surface-0 ${accent ? "border-signal" : "border-gold"}`} aria-hidden />;
   return href ? (
     <Link href={href} data-build className={`${cls} transition-colors hover:border-gold`}>
       {contact}
@@ -201,15 +201,15 @@ export function EmptyState({
         {[0, 1].map((side) => (
           <div key={side} className={`flex flex-col justify-evenly ${side ? "order-3" : ""}`}>
             {leads.map((i) => (
-              <span key={i} className="block h-1.5 w-3.5 bg-gold-deep" />
+              <span key={i} className="block h-1.5 w-3.5 [background:var(--metal-rest)]" />
             ))}
           </div>
         ))}
         <div className="footprint order-2 mx-1 grid h-28 w-28 place-items-center text-ink-3">
-          <Icon className="h-8 w-8" strokeWidth={1.75} />
+          <Icon className="h-8 w-8" strokeWidth={1.4} />
         </div>
       </div>
-      <h3 className="mt-6 font-trace text-[22px] leading-tight text-ink">{title}</h3>
+      <h3 className="mt-6 head text-[19px] leading-tight text-ink">{title}</h3>
       {body && <p className="mt-2 max-w-[46ch] text-ink-2">{body}</p>}
       {action && <div className="mt-6">{action}</div>}
     </div>
@@ -365,7 +365,7 @@ function DialogInner({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={`material dialog-stagger relative flex max-h-[min(92dvh,900px)] w-full flex-col overflow-hidden outline-none [--cut:20px] cut ${SIZE[size]}`}
+        className={`material dialog-stagger relative flex max-h-[min(92dvh,900px)] w-full flex-col overflow-hidden outline-none [--cut:12px] cut ${SIZE[size]}`}
         style={{ paddingBottom: phone ? "var(--safe-bottom)" : undefined }}
         initial={sheet ? { y: "100%" } : { opacity: 0, scale: 0.97, y: 6 }}
         animate={sheet ? { y: 0 } : { opacity: 1, scale: 1, y: 0 }}
@@ -395,7 +395,7 @@ function DialogInner({
 
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-6 pb-4 pt-2 sm:pt-6">
           <div className="min-w-0">
-            <h2 id={titleId} className="font-trace text-[22px] leading-tight text-ink">
+            <h2 id={titleId} className="head text-[19px] leading-tight text-ink">
               {title}
             </h2>
             {description && (

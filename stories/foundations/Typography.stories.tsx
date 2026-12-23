@@ -23,7 +23,7 @@ const meta: Meta<TypeArgs> = {
     layout: "padded",
     docs: {
       description: {
-        component: "NexusHub Trace is our own face, drawn like traces on a board: only straight lines and 45 degree turns. Atkinson Hyperlegible carries everything you read.",
+        component: "NexusHub Trace is our own face, drawn like traces on a board: straight lines, 45 degree turns, square ends. It is for capitals only: screen names, the logo, printed labels. Archivo carries everything a person would say or read.",
       },
     },
   },
@@ -34,13 +34,14 @@ type Story = StoryObj<TypeArgs>;
 export const __namedExportsOrder = ["Trace", "Reading", "Weights"];
 
 export const Trace: Story = {
-  parameters: { code: ({ sample }: { sample: string }) => `<h1 className="display">\n  <TraceText draw>${sample}</TraceText>\n</h1>` },
+  parameters: { code: ({ sample }: { sample: string }) => `<h1 className="display">\n  <Headline draw>${sample}</Headline>\n</h1>` },
   render: ({ sample }) => (
     <div className="mx-auto max-w-3xl">
       <Specimen name=".display" className="display text-ink" sample={sample} />
       <Specimen name=".title" className="title text-ink" sample={sample} />
+      <Specimen name=".head text-[19px]" className="head text-[19px] text-ink" sample={sample} />
       <Specimen name="font-trace text-[23px]" className="font-trace text-[23px] text-ink" sample="PROJECT_REPOSITORY 0123456789" />
-      <Specimen name="font-trace" className="break-words font-trace text-[clamp(26px,5vw,40px)] leading-snug text-ink" sample="ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 & ? ! # @ + =" />
+      <Specimen name="font-trace" className="break-words font-trace text-[clamp(26px,5vw,40px)] leading-snug text-ink" sample="ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 & ? ! # @ + =" />
     </div>
   ),
 };
@@ -60,10 +61,10 @@ export const Reading: Story = {
 
 /** The same strokes at any width: the title is drawn as lines, not set as text. */
 export const Weights: Story = {
-  parameters: { code: "<TraceText weight={104} draw>NEXUSHUB</TraceText>" },
+  parameters: { code: "<TraceText weight={84} draw>NEXUSHUB</TraceText>" },
   render: () => (
     <div className="mx-auto grid max-w-3xl gap-8 text-[clamp(38px,9vw,84px)] leading-none text-ink">
-      {[44, 80, 124].map((w, i) => (
+      {[34, 62, 92].map((w, i) => (
         <TraceText key={w} weight={w} draw delay={i * 200} signalFrom={5}>
           NEXUSHUB
         </TraceText>

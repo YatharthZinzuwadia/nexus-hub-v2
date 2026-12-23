@@ -88,7 +88,8 @@ Open [http://localhost:3000](http://localhost:3000)
 - **Lucide React** - Icon library
 - **Sonner** - Toast notifications
 - **NexusHub Trace** - Our own title typeface (`lib/type/trace-glyphs.json`, built by `scripts/build-trace-font.py`)
-- **Atkinson Hyperlegible Next & Mono** - Reading text and code
+- **Archivo** - Headings, reading text and controls
+- **IBM Plex Mono** - Code and commands
 
 ## 📁 Project Structure
 

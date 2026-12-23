@@ -81,7 +81,7 @@ export default function Analytics() {
         <>
           {weeks.length > 0 && <Weeks weeks={weeks} />}
           <section aria-labelledby="where" data-build className="panel mt-8 p-5 sm:p-7">
-            <h2 id="where" className="font-trace text-[23px] leading-tight text-ink">
+            <h2 id="where" className="head text-[19px] leading-tight text-ink">
               Where the work sits
             </h2>
             <p className="mt-1.5 text-ink-2">One pad for each task. Bright ones are late.</p>
@@ -89,9 +89,9 @@ export default function Analytics() {
               <table className="w-full table-fixed border-collapse">
                 <thead>
                   <tr className="text-left align-bottom text-[14px] leading-tight text-ink-2 sm:text-[15px]">
-                    <th className="w-[29%] pb-3 sm:w-[26%] font-medium">Project</th>
+                    <th className="w-[27%] pb-3 sm:w-[26%] font-medium">Project</th>
                     {STAGES.map((s) => (
-                      <th key={s.id} className="pb-3 pr-1 font-medium">
+                      <th key={s.id} className="pb-3 pr-3 font-medium">
                         {s.label}
                       </th>
                     ))}
@@ -150,7 +150,7 @@ function Weeks({ weeks }: { weeks: Week[] }) {
 
   return (
     <section aria-labelledby="weeks" data-build className="plate px-5 pb-6 pt-6 sm:px-8 sm:pt-7">
-      <h2 id="weeks" className="font-trace text-[23px] leading-tight">
+      <h2 id="weeks" className="head text-[19px] leading-tight">
         Finished each week
       </h2>
       <div className="relative mt-7 h-[190px] sm:h-[230px]">
@@ -158,7 +158,7 @@ function Weeks({ weeks }: { weeks: Week[] }) {
         <svg viewBox={`0 0 ${WEEKS} 100`} preserveAspectRatio="none" className="absolute inset-x-0 bottom-9 top-6 h-[calc(100%-60px)] w-full overflow-visible" fill="none" aria-hidden>
           <path d={`M0 100H${WEEKS}`} stroke="var(--plate-line)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
           <path d={`${path}V100H0Z`} fill="var(--plate-2)" />
-          <path d={path} stroke="var(--plate-ink)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <path d={path} stroke="var(--plate-ink)" strokeWidth="1.5" strokeLinejoin="miter" vectorEffect="non-scaling-stroke" />
         </svg>
         <div className="absolute inset-0 flex">
           {weeks.map((w, i) => (
@@ -174,7 +174,7 @@ function Weeks({ weeks }: { weeks: Week[] }) {
             >
               <span className="absolute inset-x-0 bottom-9 top-6" aria-hidden>
                 <span
-                  className={`pad absolute left-1/2 -translate-x-1/2 -translate-y-1/2 !transition-none ${i === picked ? "!h-5 !w-5" : ""}`}
+                  className={`pad absolute left-1/2 -translate-x-1/2 -translate-y-1/2 !transition-none ${i === picked ? "!h-[18px] !w-[18px]" : ""}`}
                   data-filled={i === picked}
                   style={{ top: `${y(w.done.length)}%` }}
                 />

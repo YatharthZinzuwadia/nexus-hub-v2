@@ -153,8 +153,8 @@ function Working() {
   return (
     <div role="status" className="flex h-7 items-center gap-3 text-ink-2">
       <svg width="96" height="16" viewBox="0 0 96 16" fill="none" aria-hidden>
-        <path d="M2 12H34L44 4H94" stroke="var(--line-strong)" strokeWidth="2.5" />
-        <path d="M2 12H34L44 4H94" stroke="var(--signal)" strokeWidth="2.5" pathLength={100} className="current" />
+        <path d="M2 12H34L44 4H94" stroke="var(--line-strong)" strokeWidth="1.5" />
+        <path d="M2 12H34L44 4H94" stroke="var(--signal)" strokeWidth="1.5" pathLength={100} className="current" />
       </svg>
       Thinking
     </div>

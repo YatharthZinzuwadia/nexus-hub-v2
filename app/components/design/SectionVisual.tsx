@@ -24,7 +24,7 @@ const VISUALS: Record<SectionId, () => React.ReactNode> = {
   foundations: () => (
     <div className="flex h-full">
       <div className="flex w-2/5 items-end gap-3 p-5 leading-none">
-        <span className="font-trace text-6xl text-ink">Aa</span>
+        <span className="head text-6xl text-ink">Aa</span>
       </div>
       <div className="flex flex-1">
         {["--surface-2", "--ink-3", "--ink-1", "--gold", "--signal-fill", "--plate"].map((t) => (
