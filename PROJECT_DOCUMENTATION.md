@@ -132,8 +132,14 @@ module layout. Optimizations never change the picture: it stops rendering off-sc
 tabs, renders on demand under reduced motion or when paused, allocates nothing per frame, seeds the
 board parts so they never reshuffle, and lets `PerformanceMonitor` change only the pixel ratio.
 Hovering a module heats its wire red, speeds its packet and moves a light over it. On narrow
-screens the camera pulls back to fit the modules and the fog moves back with it, and phones get a
-non-orbiting view that never traps page scroll.
+screens the camera pulls back to fit the modules and the fog moves back with it, and `BoardCamera.tsx`
+owns every way to move the view. Mouse: drag and wheel. Touch: one finger turns and tilts, two
+fingers pinch, twist and move, and a vertical swipe still scrolls the page. A reset button appears
+once the view has been moved.
+
+Rules that keep it from flickering: no shader may output Infinity or NaN (bloom turns one such pixel
+into a black frame), the effects are memoised, the number of lights never changes, surfaces that
+share a plane get a depth offset, and the pixel ratio steps down at most once.
 
 **Data.** Screens share react-query keys (`["tasks", uid]`, `["projects", uid]`,
 `["files", uid, folderId]`, `["storage-quota", uid]`, `["profile", uid]`) so every screen agrees.
@@ -148,7 +154,7 @@ non-orbiting view that never traps page scroll.
 
 ### Version Information
 
-- **Version**: v3.1.0
+- **Version**: v3.1.1
 - **Build**: 20251213
 - **Framework**: Next.js 16.0.10
 - **React**: 19.2.1
