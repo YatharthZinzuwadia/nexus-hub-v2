@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { PageHeader } from "../ui/kit";
 import { forgetBuilds } from "../effects/AgentBuild";
 import { useAuthStore } from "@/lib/store/auth-store";
+import { useBoardMotion } from "@/hooks/useBoardMotion";
 import { MASKS, useThemeStore, type BoardSwitch } from "@/lib/store/theme-store";
 
 const SWITCHES: { id: BoardSwitch; label: string; body: string }[] = [
@@ -22,6 +23,7 @@ const SWITCHES: { id: BoardSwitch; label: string; body: string }[] = [
 export default function SystemConfig() {
   const user = useAuthStore((s) => s.user);
   const theme = useThemeStore();
+  const board = useBoardMotion();
 
   return (
     <div className="page">
@@ -61,13 +63,15 @@ export default function SystemConfig() {
           </h2>
           <ul className="mt-3">
             {SWITCHES.map((s) => {
-              const on = theme.switches[s.id];
+              // The board also listens to the computer's motion setting, so show what it really does
+              const drift = s.id === "drift";
+              const on = drift ? board.moving : theme.switches[s.id];
               return (
                 <li key={s.id} className="border-t border-line first:border-t-0">
-                  <button type="button" role="switch" aria-checked={on} onClick={() => theme.flip(s.id)} className="flex w-full items-center gap-6 py-4 text-left">
+                  <button type="button" role="switch" aria-checked={on} onClick={() => (drift ? board.toggle() : theme.flip(s.id))} className="flex w-full items-center gap-6 py-4 text-left">
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold">{s.label}</span>
-                      <span className="block text-plate-ink-2">{s.body}</span>
+                      <span className="block text-plate-ink-2">{drift && board.heldBySystem ? "Still, because your computer asks for less motion. Switch on to move it anyway." : s.body}</span>
                     </span>
                     <span className="dip" data-on={on} aria-hidden />
                   </button>

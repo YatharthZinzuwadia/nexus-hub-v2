@@ -137,6 +137,9 @@ owns every way to move the view. Mouse: drag and wheel. Touch: one finger turns 
 fingers pinch, twist and move, and a vertical swipe still scrolls the page. A reset button appears
 once the view has been moved.
 
+The board holds still when its pause button is on or the computer asks for reduced motion
+(`useBoardMotion`). The button then reads "Resume motion", and pressing it wins over the computer's setting.
+
 Rules that keep it from flickering: no shader may output Infinity or NaN (bloom turns one such pixel
 into a black frame), the effects are memoised, the number of lights never changes, surfaces that
 share a plane get a depth offset, and the pixel ratio steps down at most once.
