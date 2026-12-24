@@ -66,8 +66,10 @@ interface MotherboardSceneProps {
   setHoveredModule: (id: string | null) => void;
   /** Phones: lighter reflector, smaller labels, page scroll shared with the board */
   compact?: boolean;
-  /** Stop the auto-orbit and packets (the pause button) */
+  /** Stop the auto-orbit and packets (stories) */
   paused?: boolean;
+  /** The page's own decision, which outranks the computer's reduced-motion setting. Left out, that setting decides */
+  motion?: "on" | "off";
   /** Direction the camera looks from; the default is the original isometric view */
   view?: readonly [number, number, number];
   inset?: SceneInset;
@@ -147,7 +149,7 @@ const UP = new THREE.Vector3(0, 1, 0);
  * and out at the other, so the loop has no visible seam. Idle cables keep an
  * unlit packet: adding a light later would recompile every material.
  */
-function DataPacket({ path, speed, offset, on }: { path: THREE.CatmullRomCurve3; speed: number; offset: number; on: boolean }) {
+function DataPacket({ path, speed, offset, on, moving }: { path: THREE.CatmullRomCurve3; speed: number; offset: number; on: boolean; moving: boolean }) {
   const ref = useRef<THREE.Mesh>(null);
   const light = useRef<THREE.PointLight>(null);
   // Reused every frame: no garbage while animating
@@ -158,7 +160,8 @@ function DataPacket({ path, speed, offset, on }: { path: THREE.CatmullRomCurve3;
   useFrame((_, delta) => {
     if (!ref.current || !light.current) return;
     const dt = Math.min(delta, MAX_STEP);
-    phase.current = (phase.current + dt * speed * 0.8) % 1;
+    // Paused, frames are still drawn while the board is dragged. Hold the packet then too
+    if (moving) phase.current = (phase.current + dt * speed * 0.8) % 1;
     power.current += ((on ? 1 : 0) - power.current) * Math.min(1, dt * 10);
     // Even pace along the cable, bends included
     path.getPointAt(phase.current, tmp.p);
@@ -188,6 +191,7 @@ const WireBundle = memo(function WireBundle({
   hot,
   offset,
   order,
+  moving,
 }: {
   /** Board positions in percent. Plain numbers, so new live values don't rebuild the cable */
   from: string;
@@ -198,6 +202,8 @@ const WireBundle = memo(function WireBundle({
   offset: number;
   /** Which cable lies on top where several share a run */
   order: number;
+  /** Packets run; false holds them in place */
+  moving: boolean;
 }) {
   const curve = useMemo(() => {
     const [a, b] = [from, to].map((at) => at.split(",").map(Number));
@@ -234,7 +240,7 @@ const WireBundle = memo(function WireBundle({
           toneMapped={false}
         />
       </mesh>
-      <DataPacket path={curve} speed={hot ? 2.6 : 1.2} offset={offset} on={active || hot} />
+      <DataPacket path={curve} speed={hot ? 2.6 : 1.2} offset={offset} on={active || hot} moving={moving} />
     </group>
   );
 });
@@ -527,10 +533,10 @@ const RAMBank = memo(function RAMBank({ position }: { position: [number, number,
 const FAN_RINGS = [0.6, 2.18];
 
 /** A fan whose blades turn just above a closed dark face, so chips beside it never show through. */
-const CoolingFan = memo(function CoolingFan({ position }: { position: [number, number, number] }) {
+const CoolingFan = memo(function CoolingFan({ position, moving }: { position: [number, number, number]; moving: boolean }) {
   const blades = useRef<THREE.Group>(null);
   useFrame((_, delta) => {
-    if (blades.current) blades.current.rotation.y += Math.min(delta, MAX_STEP) * 10;
+    if (blades.current && moving) blades.current.rotation.y += Math.min(delta, MAX_STEP) * 10;
   });
   return (
     <group position={position}>
@@ -911,6 +917,7 @@ export default function MotherboardScene({
   setHoveredModule,
   compact = false,
   paused = false,
+  motion,
   view,
   inset = NO_INSET,
   onDive,
@@ -921,7 +928,8 @@ export default function MotherboardScene({
   const labels = useRef<HTMLUListElement>(null);
   const [onScreen, setOnScreen] = useState(true);
   const [tabVisible, setTabVisible] = useState(true);
-  const [reduced, setReduced] = useState(false);
+  const [systemReduced, setSystemReduced] = useState(false);
+  const reduced = systemReduced && motion !== "on";
   const [dpr, setDpr] = useState(1.5);
   const [pageScrolls, setPageScrolls] = useState(false);
   const look = MASK_LOOK[useThemeStore((s) => s.resolvedTheme)];
@@ -936,7 +944,7 @@ export default function MotherboardScene({
     const onVis = () => setTabVisible(document.visibilityState === "visible");
     document.addEventListener("visibilitychange", onVis);
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onMq = () => setReduced(mq.matches);
+    const onMq = () => setSystemReduced(mq.matches);
     onMq();
     mq.addEventListener("change", onMq);
     return () => {
@@ -958,7 +966,7 @@ export default function MotherboardScene({
     };
   }, []);
 
-  const moving = !reduced && !paused;
+  const moving = !reduced && !paused && motion !== "off";
   const frameloop = !onScreen || !tabVisible ? "never" : moving ? "always" : "demand";
 
   /** Dive into the chip first; without motion, just go. */
@@ -1058,8 +1066,8 @@ export default function MotherboardScene({
           <InstancedChips />
 
           <RAMBank position={[12, 0, 0]} />
-          <CoolingFan position={[-12, 0, -8]} />
-          <CoolingFan position={[-12, 0, 8]} />
+          <CoolingFan position={[-12, 0, -8]} moving={moving} />
+          <CoolingFan position={[-12, 0, 8]} moving={moving} />
           <Heatsink />
 
           {connections.map((c) => (
@@ -1071,6 +1079,7 @@ export default function MotherboardScene({
               hot={hoveredModule === c.id}
               offset={c.offset}
               order={c.order}
+              moving={moving}
             />
           ))}
 

@@ -14,7 +14,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useAuthStore } from "@/lib/store/auth-store";
-import { useThemeStore } from "@/lib/store/theme-store";
 import { useUIStore } from "@/lib/store/ui-store";
 import { useAgentStore } from "@/lib/agent/store";
 import { formatSize, isOverdue, useWorkspace } from "@/lib/board/useWorkspace";
@@ -22,6 +21,7 @@ import { dueText, nextUp, useMoveTask } from "@/lib/board/tasks";
 import type { BoardModule, SceneInset } from "../3d/MotherboardScene";
 import { SearchIcon } from "../ui/icons";
 import { Headline } from "../ui/Headline";
+import { useBoardMotion } from "@/hooks/useBoardMotion";
 import { useIsClient, useMediaQuery, usePhone } from "@/hooks/useMediaQuery";
 import type { Task } from "@/lib/types/database";
 
@@ -58,8 +58,7 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
   const phone = usePhone();
   const wide = useMediaQuery("(min-width: 1180px)");
   const [hovered, setHovered] = useState<string | null>(null);
-  const paused = !useThemeStore((s) => s.switches.drift);
-  const flip = useThemeStore((s) => s.flip);
+  const board = useBoardMotion();
   // Has the user turned or zoomed the board, and how often they asked for the start view
   const [moved, setMoved] = useState(false);
   const [home, setHome] = useState(0);
@@ -122,29 +121,28 @@ export default function MainDashboard({ onNavigate }: MainDashboardProps) {
             hoveredModule={hovered}
             setHoveredModule={setHovered}
             compact={phone}
-            paused={paused}
+            motion={board.moving ? "on" : "off"}
             inset={wide ? INSET_WIDE : phone ? INSET_PHONE : INSET_DESK}
           />
         </SceneBoundary>
-        <button
-          type="button"
-          onClick={() => flip("drift")}
-          className={`btn btn-ghost btn-icon absolute bottom-2 right-3 md:bottom-5 md:left-[126px] md:right-auto ${overlay}`}
-          aria-pressed={paused}
-          aria-label={paused ? "Resume motion" : "Pause motion"}
-        >
-          {paused ? <Play /> : <Pause />}
-        </button>
-        {moved && (
+        {/* Phones: right corner, reset to the left of play. Wider: left corner, the other way round */}
+        <div className={`absolute bottom-2 right-3 flex flex-row-reverse gap-2 md:bottom-5 md:left-[126px] md:right-auto md:flex-row ${overlay}`}>
+          {/* A still board looks broken if nothing says why, so then the button spells it out */}
           <button
             type="button"
-            onClick={() => setHome((n) => n + 1)}
-            className={`btn btn-ghost btn-icon absolute bottom-2 right-16 md:bottom-5 md:left-[178px] md:right-auto ${overlay}`}
-            aria-label="Reset the view of the board"
+            onClick={board.toggle}
+            className={`btn ${board.moving ? "btn-ghost btn-icon" : "btn-secondary"}`}
+            aria-label={board.moving ? "Pause motion" : undefined}
           >
-            <RotateCcw />
+            {board.moving ? <Pause /> : <Play />}
+            {!board.moving && "Resume motion"}
           </button>
-        )}
+          {moved && (
+            <button type="button" onClick={() => setHome((n) => n + 1)} className="btn btn-ghost btn-icon" aria-label="Reset the view of the board">
+              <RotateCcw />
+            </button>
+          )}
+        </div>
         {/* Keyboard and screen-reader route to every module on the board */}
         <nav aria-label="System map modules" className="sr-only">
           <ul>

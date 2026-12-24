@@ -28,7 +28,11 @@ interface ThemeState {
   resolvedTheme: Mask;
   /** lamp: copper follows the pointer. build: agents assemble each screen. drift: the 3D board sways. */
   switches: Record<BoardSwitch, boolean>;
+  /** The user pressed play although their computer asks for reduced motion */
+  driftDespiteReduced: boolean;
   flip: (id: BoardSwitch) => void;
+  /** Start or stop the 3D board. `reduced`: the computer asks for reduced motion right now */
+  setDrift: (on: boolean, reduced: boolean) => void;
   setTheme: (theme: Theme) => void;
   setResolvedTheme: (theme: Mask) => void;
 }
@@ -39,7 +43,14 @@ export const useThemeStore = create<ThemeState>()(
       theme: "dark",
       resolvedTheme: "dark",
       switches: { lamp: true, build: true, drift: true },
+      driftDespiteReduced: false,
       flip: (id) => set((s) => ({ switches: { ...s.switches, [id]: !s.switches[id] } })),
+      setDrift: (on, reduced) =>
+        set((s) => ({
+          switches: { ...s.switches, drift: on },
+          // Starting it under reduced motion is an explicit yes; stopping it takes that back
+          driftDespiteReduced: on && (reduced || s.driftDespiteReduced),
+        })),
       setTheme: (theme) => set({ theme }),
       setResolvedTheme: (resolvedTheme) => set({ resolvedTheme }),
     }),
