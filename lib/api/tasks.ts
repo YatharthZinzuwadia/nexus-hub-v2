@@ -155,7 +155,8 @@ export async function createTask(taskData: TaskInsert): Promise<Task> {
     .eq("status", taskData.status || "todo")
     .order("position", { ascending: false })
     .limit(1)
-    .single();
+    // The column can be empty, which .single() would report as an error
+    .maybeSingle();
 
   const newPosition = positionData ? (positionData.position || 0) + 1 : 0;
 
@@ -269,7 +270,8 @@ export async function updateTaskStatus(
     .eq("status", newStatus)
     .order("position", { ascending: false })
     .limit(1)
-    .single();
+    // The column can be empty, which .single() would report as an error
+    .maybeSingle();
 
   const newPosition = positionData ? (positionData.position || 0) + 1 : 0;
 

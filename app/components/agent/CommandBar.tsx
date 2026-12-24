@@ -22,9 +22,10 @@ import { toast } from "sonner";
 import { useUIStore } from "@/lib/store/ui-store";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { MASKS, useThemeStore } from "@/lib/store/theme-store";
-import { useAgentStore } from "@/lib/agent/store";
 import { NAV_TARGETS, parseCommand, type Intent } from "@/lib/agent/command";
-import { WORKFLOWS, getWorkflow } from "@/lib/agent/workflows";
+import { AGENTS, getAgent } from "@/lib/automation/agents";
+import { triggerInfo } from "@/lib/automation/catalog";
+import { useAutomations } from "@/lib/automation/hooks";
 import { createTask } from "@/lib/api/tasks";
 import { SearchIcon } from "../ui/icons";
 import { useFocusTrap } from "../ui/kit";
@@ -72,7 +73,7 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const setTheme = useThemeStore((s) => s.setTheme);
-  const startRun = useAgentStore((s) => s.start);
+  const { automations } = useAutomations();
   const [query, setQuery] = useState(seed);
   const [active, setActive] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -83,13 +84,13 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
   const rows = useMemo<Row[]>(() => {
     if (!query.trim()) {
       return [
-        ...WORKFLOWS.map((w) => ({
+        ...AGENTS.map((w) => ({
           id: `run-${w.id}`,
           group: "Run an agent",
           icon: w.icon,
           label: w.name,
           hint: w.writes ? "Suggests changes" : "Only reads",
-          intent: { kind: "run", workflowId: w.id, label: w.name } as Intent,
+          intent: { kind: "run", agent: w.id, label: w.name } as Intent,
         })),
         ...NAV_TARGETS.map((n) => ({
           id: `nav-${n.href}`,
@@ -111,9 +112,11 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
           return { id: `c${i}`, group: "Create", icon: Plus, label: `New task: ${d.title}`, hint: meta, intent };
         }
         case "run": {
-          const wf = getWorkflow(intent.workflowId)!;
-          return { id: `r${i}`, group: "Run an agent", icon: wf.icon, label: wf.name, hint: wf.blurb, intent };
+          const agent = getAgent(intent.agent)!;
+          return { id: `r${i}`, group: "Run an agent", icon: agent.icon, label: agent.name, hint: agent.blurb, intent };
         }
+        case "new-automation":
+          return { id: `a${i}`, group: "Create", icon: Plus, label: "New automation", intent };
         case "theme":
           return {
             id: `t${i}`,
@@ -143,8 +146,20 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
       keys: ["G", n.go.toUpperCase()],
       intent: { kind: "navigate", href: n.href, label: n.label } as Intent,
     }));
-    return [...parsed, ...jumps];
-  }, [query]);
+    // Your own automations, by name: "run flag late work" or just "flag"
+    const wanted = q.replace(/^run\s+/, "");
+    const mine: Row[] = automations
+      .filter((a) => wanted.length > 1 && a.name.toLowerCase().includes(wanted))
+      .slice(0, 4)
+      .map((a) => ({
+        id: `auto-${a.id}`,
+        group: "Run an automation",
+        icon: triggerInfo(a.trigger_type).icon,
+        label: a.name,
+        intent: { kind: "navigate", href: `/agents?start=${a.id}`, label: a.name },
+      }));
+    return [...mine, ...parsed, ...jumps];
+  }, [query, automations]);
 
   useEffect(() => setActive(0), [query]);
 
@@ -166,8 +181,10 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
       } else if (intent.kind === "run") {
         if (!user) return toast.error("Sign in to run agents.");
         onClose();
-        router.push(`/agents?run=${intent.workflowId}`);
-        void startRun(intent.workflowId, user.id);
+        router.push(`/agents?start=${intent.agent}`);
+      } else if (intent.kind === "new-automation") {
+        onClose();
+        router.push("/agents?edit=new");
       } else if (intent.kind === "create-task") {
         if (!user) return toast.error("Sign in to create tasks.");
         if (!intent.draft.title) return;
@@ -186,7 +203,7 @@ function CommandPanel({ seed, onClose }: { seed: string; onClose: () => void }) 
         }
       }
     },
-    [busy, onClose, queryClient, router, setTheme, startRun, user],
+    [busy, onClose, queryClient, router, setTheme, user],
   );
 
   const onKeyDown = (e: React.KeyboardEvent) => {

@@ -27,6 +27,7 @@ import * as ProjectChip from "@/stories/components/ProjectChip.stories";
 import * as ProjectDetails from "@/stories/components/ProjectDetails.stories";
 import * as TaskCard from "@/stories/components/TaskCard.stories";
 import * as TaskEditor from "@/stories/components/TaskEditor.stories";
+import * as Circuit from "@/stories/components/Circuit.stories";
 import * as FileTile from "@/stories/components/FileTile.stories";
 
 import * as AgentBuild from "@/stories/animation/AgentBuild.stories";
@@ -76,7 +77,7 @@ const entries = (
     Color, Typography, Shape,
     Button, TextField, SegmentedControl, Chip, Menu, Dialog, PageHeader, StatTile,
     EmptyState, ProjectChip, ProjectDetails, TaskCard, TaskEditor, FileTile,
-    BoardCard, MemoryDie,
+    BoardCard, MemoryDie, Circuit,
     AgentBuild, Easing, ScreenEntrance, TerminalTitle, Loading, Timeline, ParticleField,
     SystemMap, LayerStack, Navigation, Hover, PressAndFocus, Breakpoints, PageFrame, Toast, ConfirmDialog,
   ] as unknown as StoryModule[]

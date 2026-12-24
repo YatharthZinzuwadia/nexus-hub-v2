@@ -1,0 +1,47 @@
+# Local Supabase stack (`yarn db:start`). The hosted project keeps its own settings.
+project_id = "nexus-hub-v2"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[realtime]
+enabled = true
+ip_version = "IPv4"
+
+[storage]
+enabled = true
+
+[storage.image_transformation]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000"]
+# "Explore as guest" signs people in anonymously
+enable_anonymous_sign_ins = true
+
+[auth.rate_limit]
+anonymous_users = 1000
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+# Not used by the app, so the stack starts faster
+[studio]
+enabled = false
+[inbucket]
+enabled = false
+[analytics]
+enabled = false
+[edge_runtime]
+enabled = false

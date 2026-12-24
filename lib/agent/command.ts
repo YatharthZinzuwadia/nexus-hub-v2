@@ -10,7 +10,8 @@
 
 import type { TaskPriority } from "@/lib/types/database";
 import type { Mask } from "@/lib/store/theme-store";
-import { matchWorkflow, WORKFLOWS, type WorkflowId } from "./workflows";
+import { matchAgent } from "@/lib/automation/agents";
+import type { AgentId } from "@/lib/automation/types";
 
 export interface NavTarget {
   label: string;
@@ -40,7 +41,8 @@ export interface TaskDraft {
 
 export type Intent =
   | { kind: "create-task"; draft: TaskDraft }
-  | { kind: "run"; workflowId: WorkflowId; label: string }
+  | { kind: "run"; agent: AgentId; label: string }
+  | { kind: "new-automation" }
   | { kind: "navigate"; href: string; label: string }
   | { kind: "theme"; theme: Mask };
 
@@ -106,8 +108,10 @@ export function parseCommand(raw: string): Intent[] {
   }
 
   // 2. An agent run: matched by keywords
-  const wf = matchWorkflow(lower);
-  if (wf && !create) out.push({ kind: "run", workflowId: wf.id, label: wf.name });
+  const agent = matchAgent(lower);
+  const wantsAutomation = /^(new|add|create|make)( an?)? automation/.test(lower);
+  if (wantsAutomation) return [{ kind: "new-automation" }];
+  if (agent && !create) out.push({ kind: "run", agent: agent.id, label: agent.name });
 
   // 3. Theme
   const mask = lower.match(/\b(light|white|dark|black|red)\b/)?.[1];
@@ -129,5 +133,3 @@ export function parseCommand(raw: string): Intent[] {
   }
   return out;
 }
-
-export const SUGGESTED_RUNS = WORKFLOWS.map((w) => ({ id: w.id, label: w.name, blurb: w.blurb }));

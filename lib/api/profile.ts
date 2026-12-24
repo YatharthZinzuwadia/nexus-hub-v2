@@ -135,7 +135,7 @@ export const uploadAvatar = async (
   // Path: fileName (unique path for this user)
   // File: the actual file data
   // Options: upsert = overwrite if exists, contentType = correct MIME type
-  const { data: uploadData, error: uploadError } = await supabase.storage
+  const { error: uploadError } = await supabase.storage
     .from("avatars")
     .upload(fileName, file, { upsert: true, contentType: file.type });
 

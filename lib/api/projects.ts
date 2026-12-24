@@ -10,7 +10,6 @@
  * - createProject(data) - Create new project
  * - updateProject(projectId, data) - Update existing project
  * - deleteProject(projectId) - Delete project
- * - uploadProjectAsset(projectId, file) - Upload project image/asset
  */
 
 import { createClient } from "../supabase/client";
@@ -210,89 +209,6 @@ export async function deleteProject(projectId: string): Promise<void> {
 }
 
 /**
- * UPLOAD PROJECT ASSET
- * Uploads an image/file for a project to Supabase Storage
- *
- * Process:
- * 1. Validate file size and type
- * 2. Upload to 'project-assets' bucket
- * 3. Get public URL
- * 4. Update project with asset URL
- *
- * @param projectId - The UUID of the project
- * @param file - The file to upload (image or video)
- * @returns Updated project with new featured_image URL
- * @throws Error if upload fails or file is invalid
- */
-export async function uploadProjectAsset(
-  projectId: string,
-  file: File,
-): Promise<Project> {
-  const supabase = createClient();
-
-  // First, get the project to ensure it exists and get user_id
-  const project = await getProject(projectId);
-
-  // Validate file size (50MB max - matches bucket config)
-  const MAX_SIZE = 50 * 1024 * 1024; // 50MB in bytes
-  if (file.size > MAX_SIZE) {
-    throw new Error("File size must be less than 50MB");
-  }
-
-  // Validate file type (images and videos)
-  const validTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/gif",
-    "image/webp",
-    "image/svg+xml",
-    "video/mp4",
-    "video/webm",
-  ];
-  if (!validTypes.includes(file.type)) {
-    throw new Error(
-      "File must be an image (JPEG, PNG, GIF, WebP, SVG) or video (MP4, WebM)",
-    );
-  }
-
-  // Create unique filename
-  // Format: {user_id}/{project_id}/asset-{timestamp}.{ext}
-  // Example: "user123/project456/asset-1738454321000.jpg"
-  const fileExt = file.name.split(".").pop();
-  const fileName = `${project.user_id}/${projectId}/asset-${Date.now()}.${fileExt}`;
-
-  // Upload file to Supabase Storage
-  // Bucket: 'project-assets' (private bucket)
-  const { data: uploadData, error: uploadError } = await supabase.storage
-    .from("project-assets")
-    .upload(fileName, file, {
-      upsert: true, // Overwrite if exists
-      contentType: file.type,
-    });
-
-  if (uploadError) {
-    console.error("Error uploading project asset:", uploadError);
-    throw new Error(`Failed to upload asset: ${uploadError.message}`);
-  }
-
-  // Get public URL for the uploaded file
-  // Note: Even though bucket is private, we can get a signed URL
-  // For now, we'll use getPublicUrl (requires bucket to be public or use signed URLs)
-  const { data: urlData } = supabase.storage
-    .from("project-assets")
-    .getPublicUrl(fileName);
-
-  const assetUrl = urlData.publicUrl;
-
-  // Update project with new asset URL (as featured_image)
-  const updatedProject = await updateProject(projectId, {
-    featured_image: assetUrl,
-  });
-
-  return updatedProject;
-}
-
-/**
  * TOGGLE PROJECT STATUS
  * Helper function to quickly change project status
  *
@@ -317,8 +233,6 @@ export async function toggleProjectStatus(
 export async function incrementProjectStars(
   projectId: string,
 ): Promise<Project> {
-  const supabase = createClient();
-
   // Get current project
   const project = await getProject(projectId);
 
